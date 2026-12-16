@@ -353,11 +353,6 @@
   margin-right: 4px;
 }
 
-.checkpoints th .lucide {
-  width: 0.95rem;
-  height: 0.95rem;
-}
-
 .route-card,
 .checkpoints tbody tr {
   transition: background-color 0.2s;

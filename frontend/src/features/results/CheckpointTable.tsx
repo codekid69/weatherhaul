@@ -1,4 +1,3 @@
-import { CloudRain, Snowflake, Wind } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
 import type { Focus } from '../../App'
@@ -29,15 +28,9 @@ export function CheckpointTable({ route, focus, onFocus }: Props) {
           <tr>
             <th>Mile</th>
             <th>Arrive</th>
-            <th>
-              <Wind aria-hidden="true" /> Wind
-            </th>
-            <th>
-              <CloudRain aria-hidden="true" /> Rain
-            </th>
-            <th>
-              <Snowflake aria-hidden="true" /> Snow
-            </th>
+            <th>Wind</th>
+            <th>Rain</th>
+            <th>Snow</th>
             <th>Risk</th>
           </tr>
         </thead>
