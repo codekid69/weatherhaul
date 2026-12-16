@@ -18,6 +18,7 @@ interface Props {
   fieldErrors?: FieldErrors
   busy: boolean
   onSubmit: (trip: Trip) => void
+  onPickOnMap: (label: 'start' | 'destination', near: Place | null) => Promise<Place | null>
   onCancel?: () => void
 }
 
@@ -35,7 +36,14 @@ const dateIn = (days: number, timeZone: string) =>
 const nextHour = (timeZone: string) =>
   `${inputTime(new Date(Date.now() + HOUR), timeZone).slice(0, 13)}:00`
 
-export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }: Props) {
+export function TripForm({
+  initial,
+  fieldErrors = {},
+  busy,
+  onSubmit,
+  onPickOnMap,
+  onCancel,
+}: Props) {
   const [origin, setOrigin] = useState<Place | null>(initial?.origin ?? null)
   const [destination, setDestination] = useState<Place | null>(initial?.destination ?? null)
   const [departure, setDeparture] = useState(initial?.departure ?? nextHour(localZone))
@@ -94,6 +102,7 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
           value={origin}
           error={errors.origin}
           onChange={chooseOrigin}
+          onPickOnMap={() => onPickOnMap('start', origin)}
         />
         <button
           type="button"
@@ -116,6 +125,7 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
             setDestination(place)
             setMissing({ ...missing, destination: undefined })
           }}
+          onPickOnMap={() => onPickOnMap('destination', destination)}
         />
       </div>
 

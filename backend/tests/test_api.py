@@ -11,6 +11,7 @@ from planner.domain.alerts import Alert
 from planner.domain.geo import decode_polyline
 from planner.domain.route import Route, Step
 from planner.errors import NoRouteError, ProviderError
+from planner.providers import places
 from planner.providers.routing import RouteOptions
 from planner.providers.weather import Forecast
 
@@ -190,3 +191,24 @@ def test_examples_put_the_roughest_weather_first(monkeypatch):
     assert (first["origin"]["name"], first["destination"]["name"]) == ("Nashville", "Atlanta")
     assert first["alert"] == "Winter Storm Warning"
     assert len(body["examples"]) == 4
+
+
+def test_a_dropped_pin_keeps_its_exact_position(monkeypatch):
+    info = {"housenumber": "1701", "street": "Wynkoop St", "city": "Denver", "state": "Colorado"}
+    answer = {"features": [{"properties": info | {"countrycode": "US"}}]}
+    monkeypatch.setattr(places, "request_json", lambda *_, **__: (200, answer))
+    places.near.cache_clear()
+    body = Client(SERVER_NAME="localhost").get("/api/spot", {"at": "39.75301,-105.00012"}).json()
+    assert body["place"] == {
+        "name": "1701 Wynkoop St",
+        "detail": "Denver, Colorado",
+        "lat": 39.75301,
+        "lon": -105.00012,
+        "timezone": "America/Denver",
+    }
+
+
+def test_a_spot_outside_the_country_is_refused():
+    response = Client(SERVER_NAME="localhost").get("/api/spot", {"at": "28.6,77.2"})
+    assert response.status_code == 400
+    assert "lower 48" in response.json()["error"]["message"]

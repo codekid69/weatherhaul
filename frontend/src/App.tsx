@@ -3,9 +3,10 @@ import { WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ApiError, fetchPlan } from './api/client'
-import type { LngLat, Plan, Route, Trip } from './api/types'
+import type { LngLat, Place, Plan, Route, Trip } from './api/types'
 import { DriveHud } from './features/drive/DriveHud'
 import { Brand } from './Brand'
+import type { PinRequest } from './features/map/PinPicker'
 import { MapBoundary } from './features/map/MapBoundary'
 import { Results } from './features/results/Results'
 import { Timeline } from './features/timeline/Timeline'
@@ -46,6 +47,7 @@ export function App() {
   const isOnline = useOnline()
   const [mapOptions, changeMapOptions] = useMapOptions()
   const [drive, setDrive] = useState<Drive | null>(null)
+  const [pinRequest, setPinRequest] = useState<PinRequest | null>(null)
   const [following, setFollowing] = useState(true)
   const [locating, setLocating] = useState(false)
   const [drivePlan, setDrivePlan] = useState<Plan | null>(null)
@@ -69,6 +71,17 @@ export function App() {
     () => plan?.routes.find((route) => route.id === selectedId) ?? plan?.routes[0],
     [plan, selectedId],
   )
+
+  /** Hands the map over for choosing a spot. Null when the driver thinks better of it. */
+  function pickOnMap(label: PinRequest['label'], near: Place | null) {
+    return new Promise<Place | null>((resolve) => {
+      const done = (place: Place | null) => {
+        setPinRequest(null)
+        resolve(place)
+      }
+      setPinRequest({ label, near, done })
+    })
+  }
 
   function planTrip(next: Trip) {
     smoothly(() => showPlan(next))
@@ -211,7 +224,10 @@ export function App() {
   const showForm = editing || !trip || failure !== null
 
   return (
-    <div className="app" data-view={drive ? 'drive' : showForm ? 'form' : 'plan'}>
+    <div
+      className="app"
+      data-view={drive ? 'drive' : pinRequest ? 'pick' : showForm ? 'form' : 'plan'}
+    >
       <aside className="panel">
         <header className="masthead">
           <Brand />
@@ -229,6 +245,7 @@ export function App() {
             fieldErrors={failure?.fields}
             busy={isFetching}
             onSubmit={planTrip}
+            onPickOnMap={pickOnMap}
             onCancel={trip && plan ? () => smoothly(() => setEditing(false)) : undefined}
           />
         ) : (
@@ -275,7 +292,7 @@ export function App() {
         )}
       </aside>
 
-      {(!isPhone || trip) && (
+      {(!isPhone || trip || pinRequest) && (
         <main className="stage">
           <MapBoundary>
             <Suspense fallback={<div className="map-loading" />}>
@@ -287,6 +304,7 @@ export function App() {
                 playhead={playhead}
                 dimmed={isFetching}
                 drive={drive}
+                pinRequest={pinRequest}
                 following={following}
                 onLookAround={() => setFollowing(false)}
                 options={mapOptions}

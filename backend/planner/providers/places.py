@@ -2,9 +2,11 @@
 
 from functools import lru_cache
 
+from ..errors import PlannerError
 from .http import request_json
 
 PHOTON_URL = "https://photon.komoot.io/api/"
+REVERSE_URL = "https://photon.komoot.io/reverse"
 LOWER_48_BBOX = "-125,24.3,-66.8,49.5"
 
 
@@ -38,6 +40,22 @@ def search(query: str, limit: int = 6) -> tuple[dict, ...]:
             {"name": name, "detail": detail, "lat": round(lat, 5), "lon": round(lon, 5)},
         )
     return tuple(places.values())[:limit]
+
+
+@lru_cache(maxsize=2048)
+def near(lat: float, lon: float) -> dict:
+    """Names an exact spot after whatever is closest, for a dropped pin or a GPS position."""
+    _, body = request_json(
+        "place search",
+        "GET",
+        REVERSE_URL,
+        params={"lat": lat, "lon": lon, "lang": "en", "limit": 1},
+    )
+    found = body["features"][0]["properties"] if body["features"] else {}
+    if found.get("countrycode", "US") != "US":
+        raise PlannerError("Choose a spot in the lower 48 states.")
+    name, detail = _describe(found) if found else (f"{lat:.4f}, {lon:.4f}", "")
+    return {"name": name, "detail": detail, "lat": lat, "lon": lon}
 
 
 def _describe(info: dict) -> tuple[str, str]:

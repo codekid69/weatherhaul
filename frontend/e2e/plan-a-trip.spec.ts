@@ -260,9 +260,37 @@ test('the results fit beside a scrollbar', async ({ page }) => {
   expect(overflow).toBe(0)
 })
 
-test('results still work when the map cannot load', async ({ page }) => {
-  await page.route(/TripMap.*\.(js|tsx)/, (route) => route.abort())
-  await runStorm(page)
-  await expect(page.getByText('The map did not load.')).toBeVisible()
-  await expect(routes(page).getByRole('listitem')).toHaveCount(3)
+test.describe('without the stored copy', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('results still work when the map cannot load', async ({ page }) => {
+    await page.route(/TripMap.*\.(js|tsx)/, (route) => route.abort())
+    await runStorm(page)
+    await expect(page.getByText('The map did not load.')).toBeVisible()
+    await expect(routes(page).getByRole('listitem')).toHaveCount(3)
+  })
+})
+
+test.describe('at a known place', () => {
+  test.use({
+    permissions: ['geolocation'],
+    geolocation: { latitude: 39.7392, longitude: -104.9849 },
+  })
+
+  test('a trip can start here and end at a pin on the map', async ({ page }) => {
+    await page.goto('/')
+    const [from, to] = ['From', 'To'].map((name) => page.getByRole('combobox', { name }))
+    await from.click()
+    await page.getByRole('button', { name: 'Use my location' }).click()
+    await expect(from).toHaveValue(/Denver/)
+
+    await choose(page, 'To', 'Cheyenne', /Cheyenne.*Wyoming/)
+    await to.click()
+    await page.getByRole('button', { name: 'Adjust on the map' }).click()
+    await expect(page.getByRole('dialog')).toContainText(/Wyoming/)
+    await page.getByRole('button', { name: 'Set destination here' }).click()
+    await expect(to).toHaveValue(/Wyoming/)
+    await page.getByRole('button', { name: 'Compare routes' }).click()
+    await expect(sign(page)).toBeVisible()
+  })
 })

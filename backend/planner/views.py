@@ -7,7 +7,7 @@ from django.views.decorators.http import require_GET
 
 from .errors import PlannerError
 from .examples import roughest
-from .forms import PlaceSearchForm, RoadAheadForm, TripForm
+from .forms import PlaceSearchForm, RoadAheadForm, SpotForm, TripForm
 from .presenters import present_plan
 from .providers import alerts as alert_service
 from .providers import places, road_ahead
@@ -54,6 +54,17 @@ def search_places(request: HttpRequest) -> JsonResponse:
         for place in places.search(form.cleaned_data["q"].lower())
     ]
     return JsonResponse({"places": found}, headers={"Cache-Control": PLACES_CACHE})
+
+
+@require_GET
+@json_errors
+def name_spot(request: HttpRequest) -> JsonResponse:
+    form = SpotForm(request.GET)
+    if not form.is_valid():
+        return _failure("outside", "Choose a spot in the lower 48 states.", 400)
+    lat, lon = (round(value, 5) for value in form.cleaned_data["at"])
+    place = places.near(lat, lon) | {"timezone": timezone_at(lat, lon)}
+    return JsonResponse({"place": place}, headers={"Cache-Control": PLACES_CACHE})
 
 
 @require_GET

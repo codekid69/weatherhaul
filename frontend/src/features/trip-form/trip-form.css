@@ -110,8 +110,7 @@
   top: calc(100% + 4px);
   right: 0;
   left: 0;
-  max-height: 320px;
-  overflow-y: auto;
+  overflow: hidden;
   border: 1px solid #8f9baa;
   border-radius: var(--radius);
   background: var(--panel);
@@ -137,6 +136,35 @@
 }
 
 .suggestions li[aria-selected='true'] {
+  background: #e6edf7;
+}
+
+/* Only the results scroll, so the two choices below them stay in reach. */
+.suggestions ul {
+  max-height: 236px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.place-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 12px 2px;
+  border: 0;
+  background: none;
+  color: var(--interstate);
+  font-weight: 650;
+  text-align: left;
+}
+
+.suggestions ul:not(:empty) + .place-action {
+  border-top: 1px solid var(--line);
+}
+
+.place-action:hover {
   background: #e6edf7;
 }
 

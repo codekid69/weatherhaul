@@ -26,7 +26,7 @@ country first. Nothing to sign up for and no API keys.
 
 | Asked for | What it does |
 |---|---|
-| Origin, destination, departure, load weight | Place search across the lower 48, time read on the origin's clock, load in pounds |
+| Origin, destination, departure, load weight | Search a city, address or truck stop, use your location, or set an exact pin on the map. Time is read on the origin's clock |
 | 3 route options from a routing API | Valhalla's truck profile with the loaded weight and a 13 ft 6 in height. Public engines often return only one or two, so the app [finds the rest](docs/DESIGN.md#three-routes-every-time) |
 | Weather every 10, 25 or 50 miles at the truck's ETA | Each checkpoint uses the forecast for its own place and arrival hour |
 | Risk from the wind, rain, snow and load rules | The tables exactly as given, tested on both sides of every limit |
@@ -77,6 +77,7 @@ flowchart LR
 |---|---|
 | `GET /api/plan` | Routes, checkpoints, risk, recommendation, alerts and the heatmap grid |
 | `GET /api/places` | Place suggestions with their time zones |
+| `GET /api/spot` | The address at a dropped pin or GPS position |
 | `GET /api/examples` | Sample trips, roughest current weather first |
 | `GET /api/road-ahead` | Speed limits, bridges and tunnels along a stretch of road |
 

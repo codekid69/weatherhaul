@@ -13,6 +13,7 @@ import { buildTrack, positionAt } from '../../lib/track'
 import { useDriveMap } from '../drive/useDriveMap'
 import { CheckpointCard } from './CheckpointCard'
 import { LayerSwitch } from './LayerSwitch'
+import { PinPicker, type PinRequest } from './PinPicker'
 import { MapMenu } from './MapMenu'
 import { useBaseLayers } from './useBaseLayers'
 import { useHeatmap } from './useHeatmap'
@@ -30,6 +31,7 @@ interface Props {
   playhead: Playhead
   dimmed: boolean
   drive: Drive | null
+  pinRequest: PinRequest | null
   following: boolean
   onLookAround: () => void
   options: MapOptions
@@ -41,7 +43,7 @@ interface Props {
 
 export default function TripMap(props: Props) {
   const { plan, selected, focus, layer, playhead, dimmed, onLayerChange, onSelect, onFocus } = props
-  const { drive, following, onLookAround, options, changeOptions } = props
+  const { pinRequest, drive, following, onLookAround, options, changeOptions } = props
   const container = useRef<HTMLDivElement>(null)
   const { map, fitControl, failed } = useMap(container)
 
@@ -70,6 +72,7 @@ export default function TripMap(props: Props) {
           The map could not load. Route results in the panel are still correct.
         </p>
       )}
+      {map && pinRequest && <PinPicker map={map} request={pinRequest} />}
       <MapMenu options={options} open={menuOpen} onOpen={setMenuOpen} onChange={changeOptions} />
       {plan && options.heatmap && (
         <LayerSwitch

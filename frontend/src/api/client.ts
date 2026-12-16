@@ -1,5 +1,5 @@
 import { readRoad, stretch } from '../lib/road'
-import type { Checkpoint, Example, Place, Plan, RoadAhead, Route, Trip } from './types'
+import type { Checkpoint, Example, LngLat, Place, Plan, RoadAhead, Route, Trip } from './types'
 
 export type TripField = 'origin' | 'destination' | 'departure' | 'load_lb' | 'interval'
 export type FieldErrors = Partial<Record<TripField, string>>
@@ -32,6 +32,12 @@ async function get<T>(path: string, params: Record<string, string>, signal?: Abo
 export async function searchPlaces(query: string, signal?: AbortSignal): Promise<Place[]> {
   const body = await get<{ places: Place[] }>('/api/places', { q: query }, signal)
   return body.places
+}
+
+/** What is at an exact spot, for a dropped pin or the phone's own position. */
+export async function nameSpot([lon, lat]: LngLat, signal?: AbortSignal): Promise<Place> {
+  const body = await get<{ place: Place }>('/api/spot', { at: `${lat},${lon}` }, signal)
+  return body.place
 }
 
 export async function fetchExamples(signal?: AbortSignal): Promise<Example[]> {

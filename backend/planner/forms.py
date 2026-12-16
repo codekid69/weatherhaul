@@ -33,6 +33,10 @@ class PlaceSearchForm(forms.Form):
     q = forms.CharField(min_length=2, max_length=120, strip=True)
 
 
+class SpotForm(forms.Form):
+    at = PointField()
+
+
 class RoadAheadForm(forms.Form):
     line = forms.RegexField(r"^[?-~]{4,6000}$")  # an encoded polyline of a few dozen miles
 
