@@ -1,0 +1,276 @@
+:root {
+  --ink: #1c2430;
+  --ink-soft: #56616f;
+  --line: #d5dbe2;
+  --field: #f3f5f8;
+  --panel: #ffffff;
+  --interstate: #1b4b91;
+  --interstate-dark: #143a72;
+  --sign-green: #00693e;
+  --sign-yellow: #fcc92f;
+  --sign-red: #a81c2b;
+
+  /* Kept in step with LEVEL_COLOR in lib/risk.ts */
+  --risk-low: #2f9e6b;
+  --risk-moderate: #f2c230;
+  --risk-high: #ee7b26;
+  --risk-severe: #cf2e3c;
+  --risk-no_travel: #5a1c69;
+  --risk-no_data: #98a2b0;
+
+  --radius: 6px;
+  --gutter: 20px;
+
+  font-family: 'Overpass Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--panel);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+small {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+:focus-visible {
+  outline: 3px solid var(--interstate);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 432px minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.panel {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  z-index: 1;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.masthead {
+  padding: 18px var(--gutter) 14px;
+}
+
+.masthead h1 {
+  font-size: 1.5rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.masthead p {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.button-main {
+  flex: 1;
+  min-height: 48px;
+  padding: 4px 20px 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--interstate);
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.button-main:hover {
+  background: var(--interstate-dark);
+}
+
+.button-main:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.button-quiet {
+  flex: none;
+  min-height: 40px;
+  padding: 3px 14px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-weight: 650;
+}
+
+.button-quiet:hover {
+  border-color: var(--ink-soft);
+}
+
+.notice {
+  margin: 0 var(--gutter) 14px;
+  padding: 10px 12px 8px;
+  border-radius: var(--radius);
+  background: var(--field);
+  font-size: 0.9375rem;
+}
+
+.notice-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fbe9eb;
+  color: #7d1320;
+}
+
+.progress {
+  padding: 6px var(--gutter) 20px;
+}
+
+.progress .muted {
+  font-size: 0.875rem;
+}
+
+/* Lane markings passing under the truck. */
+.progress-road {
+  height: 14px;
+  margin-bottom: 12px;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, #fff 0 22px, transparent 22px 48px) 0 50% / 48px 3px repeat-x,
+    var(--ink);
+  animation: drive 0.5s linear infinite;
+}
+
+@keyframes drive {
+  to {
+    background-position:
+      -48px 50%,
+      0 0;
+  }
+}
+
+.level {
+  display: inline-block;
+  padding: 3px 7px 1px;
+  border-radius: 3px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.level-low {
+  background: #1f7a50;
+}
+.level-moderate {
+  background: var(--risk-moderate);
+  color: var(--ink);
+}
+.level-high {
+  background: var(--risk-high);
+  color: var(--ink);
+}
+.level-severe {
+  background: var(--risk-severe);
+}
+.level-no_travel {
+  background: var(--risk-no_travel);
+}
+.level-no_data {
+  background: #5f6a78;
+}
+
+@media (max-width: 860px) {
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .panel {
+    overflow: visible;
+    border-right: 0;
+  }
+
+  .stage {
+    height: 46dvh;
+    min-height: 320px;
+  }
+
+  /* With a plan, the map leads and stays put while results scroll under it. */
+  .app[data-planned] .stage {
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 58dvh;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

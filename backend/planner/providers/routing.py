@@ -4,9 +4,11 @@ Public engines return one to three alternatives depending on the trip, so when t
 short we push the midpoint sideways, snap it to a highway and ask for a route through it.
 """
 
+import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import islice
 
 from ..domain.geo import Point, decode_polyline, distance_mi, doubles_back, resample, sideways_point
@@ -47,8 +49,18 @@ class RouteOptions:
 
 
 def find_routes(origin: Point, destination: Point, load_lb: float) -> RouteOptions:
+    return _find_routes(origin, destination, _gross_tonnes(load_lb))
+
+
+def _gross_tonnes(load_lb: float) -> int:
+    """Loaded truck weight, rounded up to 5 tonnes so similar loads share cached routes."""
+    return math.ceil((EMPTY_TRUCK_LB + load_lb) / LB_PER_TONNE / 5) * 5
+
+
+@lru_cache(maxsize=64)
+def _find_routes(origin: Point, destination: Point, gross_tonnes: int) -> RouteOptions:
     if distance_mi(origin, destination) <= VALHALLA_MAX_STRAIGHT_MI:
-        engine = Valhalla(load_lb)
+        engine = Valhalla(gross_tonnes)
         try:
             return RouteOptions(_collect(engine, origin, destination), truck_aware=True)
         except (_TooLong, NoRouteError):
@@ -144,8 +156,8 @@ class Valhalla:
 
     TOO_LONG = 154
 
-    def __init__(self, load_lb: float):
-        self.tonnes = round((EMPTY_TRUCK_LB + load_lb) / LB_PER_TONNE, 1)
+    def __init__(self, gross_tonnes: int):
+        self.tonnes = gross_tonnes
 
     def routes(self, stops: list[Point], alternatives: bool = False) -> list[Route]:
         ends = {0, len(stops) - 1}

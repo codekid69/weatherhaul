@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .geo import MILES_PER_DEGREE_LAT, Point, resample
 
-CORRIDOR_MI = 35  # shown either side of every route
+CORRIDOR_MI = 40  # shown either side of every route
 
 
 @dataclass(frozen=True)

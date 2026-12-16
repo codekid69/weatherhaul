@@ -1,0 +1,262 @@
+.trip-form {
+  display: grid;
+  gap: 16px;
+  padding: 0 var(--gutter) 22px;
+}
+
+.places {
+  position: relative;
+  display: grid;
+  gap: 12px;
+}
+
+.field label,
+.field legend {
+  padding: 0;
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.field label .muted {
+  font-weight: 400;
+}
+
+.field input:not([type='radio']) {
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 12px 0;
+  border: 1px solid #8f9baa;
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-size: 1rem;
+}
+
+.field input::placeholder {
+  color: #6b7684;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--sign-red);
+  box-shadow: inset 0 0 0 1px var(--sign-red);
+}
+
+.field-error,
+.field-hint {
+  margin-top: 5px;
+  font-size: 0.875rem;
+}
+
+.field-error {
+  color: var(--sign-red);
+  font-weight: 600;
+}
+
+.field-hint {
+  color: var(--ink-soft);
+}
+
+.place {
+  position: relative;
+}
+
+#origin {
+  padding-right: 54px;
+}
+
+.swap {
+  position: absolute;
+  top: 27px;
+  right: 1px;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  padding: 12px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: none;
+}
+
+.swap:hover {
+  color: var(--interstate);
+}
+
+.swap svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid #8f9baa;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 10px 24px -8px rgb(28 36 48 / 0.35);
+}
+
+.suggestions li {
+  padding: 9px 12px 7px;
+  cursor: pointer;
+}
+
+.suggestions li[aria-selected='true'] {
+  background: #e6edf7;
+}
+
+.suggestions small {
+  display: block;
+}
+
+.suggestions .suggestions-note {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.with-unit {
+  position: relative;
+}
+
+.with-unit > span {
+  position: absolute;
+  inset: 4px 12px 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.segmented label {
+  margin: 0;
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+}
+
+.segmented span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin-left: -1px;
+  padding-top: 3px;
+  border: 1px solid #8f9baa;
+  font-weight: 600;
+}
+
+.segmented label:first-of-type span {
+  margin-left: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.segmented label:last-of-type span {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.segmented input:checked + span {
+  position: relative;
+  border-color: var(--interstate);
+  background: var(--interstate);
+  color: #fff;
+}
+
+.segmented input:focus-visible + span {
+  position: relative;
+  outline: 3px solid var(--interstate);
+  outline-offset: 2px;
+}
+
+.check {
+  display: flex;
+  gap: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--interstate);
+}
+
+.check small {
+  display: block;
+  font-weight: 400;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.form-actions .button-quiet {
+  min-height: 48px;
+}
+
+.examples p {
+  margin-bottom: 4px;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+.examples button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 0 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  font-weight: 650;
+  text-align: left;
+}
+
+.examples button:hover {
+  color: var(--interstate);
+}
+
+.examples small {
+  font-weight: 400;
+  text-align: right;
+}
+
+.trip-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 var(--gutter) 14px;
+}
+
+.trip-summary h2 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.trip-summary p {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
