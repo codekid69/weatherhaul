@@ -15,6 +15,7 @@ export function useHeatmap(
   plan: Plan | undefined,
   layer: HeatmapLayer,
   playhead: Playhead,
+  opacity: number,
 ) {
   const painter = useMemo(
     () => plan && new HeatmapPainter(plan.heatmap, plan.thresholds, plan.routes),
@@ -30,7 +31,16 @@ export function useHeatmap(
       animate: false,
     })
     map.addLayer(
-      { id: ID, type: 'raster', source: ID, paint: { 'raster-fade-duration': 0 } },
+      {
+        id: ID,
+        type: 'raster',
+        source: ID,
+        paint: {
+          'raster-fade-duration': 0,
+          'raster-opacity': 0,
+          'raster-opacity-transition': { duration: 600, delay: 0 },
+        },
+      },
       map.getLayer(ROUTES_BOTTOM_LAYER) ? ROUTES_BOTTOM_LAYER : firstLabelId(map),
     )
     return () => {
@@ -41,7 +51,12 @@ export function useHeatmap(
   }, [map, painter])
 
   useEffect(() => {
-    if (!map || !painter) return
+    if (map && painter) map.setPaintProperty(ID, 'raster-opacity', opacity)
+  }, [map, painter, opacity])
+
+  const visible = opacity > 0
+  useEffect(() => {
+    if (!map || !painter || !visible) return
     const source = map.getSource<CanvasSource>(ID)!
     let frame = 0
     const paint = () => {
@@ -60,5 +75,5 @@ export function useHeatmap(
       stop()
       cancelAnimationFrame(frame)
     }
-  }, [map, painter, layer, playhead])
+  }, [map, painter, layer, playhead, visible])
 }

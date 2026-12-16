@@ -2,7 +2,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  background: #e9ecef;
+  background: #dde3e9;
 }
 
 .map,
@@ -15,7 +15,7 @@
 .map-loading {
   position: static;
   flex: 1;
-  background: #e9ecef;
+  background: #dde3e9;
 }
 
 .map-shell[data-dimmed] .map {
@@ -40,13 +40,50 @@
   top: 12px;
   left: 12px;
   overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: 0 1px 6px rgb(28 36 48 / 0.3);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.82);
+  box-shadow: 0 2px 12px rgb(28 36 48 / 0.22);
+  backdrop-filter: blur(16px) saturate(170%);
 }
 
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .layer-switch {
+    background: var(--panel);
+    backdrop-filter: none;
+  }
+}
+
+/* The underline slides between the tabs. */
 .layer-tabs {
-  display: flex;
+  --picked: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 3px solid var(--line);
+}
+
+.layer-tabs:has(label:nth-of-type(2) input:checked) {
+  --picked: 1;
+}
+
+.layer-tabs:has(label:nth-of-type(3) input:checked) {
+  --picked: 2;
+}
+
+.layer-tabs:has(label:nth-of-type(4) input:checked) {
+  --picked: 3;
+}
+
+.layer-tabs::after {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  width: 25%;
+  height: 3px;
+  background: var(--interstate);
+  translate: calc(var(--picked) * 100%);
+  transition: translate 0.4s var(--spring);
 }
 
 .layer-tabs label {
@@ -61,12 +98,14 @@
 }
 
 .layer-tabs span {
-  display: grid;
-  place-items: center;
-  min-width: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 72px;
   min-height: 40px;
-  padding: 4px 10px 0;
-  border-bottom: 3px solid var(--line);
+  padding: 4px 8px 0;
+  transition: color 0.2s;
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -76,7 +115,6 @@
 }
 
 .layer-tabs input:checked + span {
-  border-bottom-color: var(--interstate);
   color: var(--interstate);
 }
 
@@ -165,6 +203,29 @@
   fill: #fff;
 }
 
+.maplibregl-ctrl-group button {
+  width: 40px;
+  height: 40px;
+}
+
+.maplibregl-ctrl-group button svg {
+  display: block;
+  margin: auto;
+}
+
+/* The card grows out of the checkpoint it describes. */
+.maplibregl-popup-content {
+  transform-origin: bottom;
+  transition:
+    opacity 0.16s var(--spring),
+    scale 0.3s var(--spring);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
 .maplibregl-popup {
   z-index: 4;
 }
@@ -212,7 +273,8 @@
   }
 
   .layer-tabs span {
-    min-width: 50px;
+    min-width: 0;
+    padding-inline: 6px;
     min-height: 44px;
   }
 
@@ -236,6 +298,203 @@
 
   .legend span {
     display: none;
+  }
+}
+
+.map-menu {
+  position: absolute;
+  top: 158px;
+  right: 10px;
+  z-index: 7;
+}
+
+.map-menu-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid rgb(0 0 0 / 0.1);
+  border-radius: var(--radius);
+  background: #fff;
+  background-clip: padding-box;
+  font-size: 1.25rem;
+}
+
+.map-menu-button .lucide {
+  margin: 0;
+}
+
+.map-menu-panel {
+  position: absolute;
+  top: 0;
+  right: 52px;
+  width: 272px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 6px 28px rgb(28 36 48 / 0.35);
+  transform-origin: top right;
+  transition:
+    opacity 0.16s var(--spring),
+    scale 0.32s var(--spring);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+.map-menu legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.map-bases label {
+  display: inline-block;
+  width: calc((100% - 16px) / 3);
+  cursor: pointer;
+}
+
+.map-bases label + label {
+  margin-left: 8px;
+}
+
+.map-bases input {
+  position: absolute;
+  opacity: 0;
+}
+
+.map-bases span {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 12px 4px 7px;
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.map-bases .lucide {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+.map-bases input:checked + span {
+  background: #e1eaf7;
+  box-shadow: inset 0 0 0 2px var(--interstate);
+  color: var(--interstate-dark);
+}
+
+.map-bases input:focus-visible + span {
+  outline: 3px solid var(--interstate);
+  outline-offset: 2px;
+}
+
+.map-overlays {
+  margin-top: 14px;
+}
+
+.map-overlays legend {
+  margin-bottom: 2px;
+}
+
+.map-overlays label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.map-overlays small {
+  display: block;
+  font-weight: 400;
+}
+
+.map-overlays input {
+  appearance: none;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 14px;
+  background: #aab4c0;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.map-overlays input::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(28 36 48 / 0.4);
+  transition: translate 0.3s var(--spring);
+}
+
+.map-overlays input:checked {
+  background: var(--interstate);
+}
+
+.map-overlays input:checked::before {
+  translate: 20px;
+}
+
+.checkpoint-card dt .lucide {
+  width: 1em;
+  height: 1em;
+}
+
+@media (pointer: coarse) {
+  .map-menu {
+    top: 66px;
+  }
+}
+
+.app[data-view='drive'] .map-menu {
+  top: auto;
+  right: 12px;
+  bottom: 52px;
+}
+
+.app[data-view='drive'] .map-menu-panel {
+  top: auto;
+  bottom: 0;
+  transform-origin: bottom right;
+}
+
+@media (max-width: 860px) {
+  .app[data-view='drive'] .map-menu {
+    bottom: 226px; /* above the trip card */
+  }
+}
+
+/* Pinching does this better, and the map needs the space. */
+@media (pointer: coarse) {
+  .maplibregl-ctrl-zoom-in,
+  .maplibregl-ctrl-zoom-out {
+    display: none !important;
+  }
+
+  .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .route-badge::after {
+    content: '';
+    position: absolute;
+    inset: -8px; /* a 44px target around a small label */
   }
 }
 

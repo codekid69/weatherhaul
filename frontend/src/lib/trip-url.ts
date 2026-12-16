@@ -8,7 +8,8 @@ export function writeTrip(trip: Trip) {
     depart: trip.departure,
     load: String(trip.loadLb),
     every: String(trip.intervalMi),
-    ...(trip.storm && { storm: '1' }),
+    ...(trip.storm && { storm: String(Number(trip.storm)) }),
+    ...(trip.restBreaks && { rest: '1' }),
   })
   history.replaceState(null, '', `?${params}`)
 }
@@ -25,9 +26,12 @@ export function readTrip(): Trip | null {
     departure,
     loadLb: Number(params.get('load')) || 0,
     intervalMi: Number(params.get('every')) || 25,
-    storm: params.get('storm') === '1',
+    storm: readStorm(Number(params.get('storm'))),
+    restBreaks: params.get('rest') === '1',
   }
 }
+
+const readStorm = (value: number) => (value > 1 ? value : value === 1)
 
 const encodePlace = (p: Place) => [p.lat, p.lon, p.timezone, p.name, p.detail].join('|')
 

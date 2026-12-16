@@ -1,0 +1,349 @@
+.route-actions {
+  display: grid;
+  gap: 8px;
+  padding: 14px var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+.route-actions > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.route-actions p {
+  font-size: 0.9375rem;
+}
+
+.route-actions .button-quiet {
+  min-height: 44px;
+}
+
+/* Laid over the map. The gaps between the cards stay draggable. */
+.drive {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.drive > * {
+  pointer-events: auto;
+}
+
+.drive-top,
+.drive-bottom {
+  width: 100%;
+  max-width: 480px;
+  transition:
+    opacity 0.3s var(--spring),
+    translate 0.55s var(--spring);
+}
+
+@starting-style {
+  .drive-top {
+    opacity: 0;
+    translate: 0 -24px;
+  }
+
+  .drive-bottom {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
+.drive-sign {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 18px 20px 15px;
+  border-radius: 14px;
+  background: var(--sign-green);
+  box-shadow: 0 4px 18px rgb(28 36 48 / 0.35);
+  color: #fff;
+}
+
+.drive-sign::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+}
+
+.drive-sign .lucide {
+  margin: 0;
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+
+.drive-sign strong {
+  display: block;
+  font-size: 2rem;
+  font-weight: 850;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.drive-sign p {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.drive-sign .drive-then {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.drive-notice,
+.drive-banner {
+  margin-top: 8px;
+  padding: 10px 14px 8px;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgb(28 36 48 / 0.25);
+  font-size: 1rem;
+}
+
+/* A warning sign, like the ones that announce a grade. */
+.drive-notice {
+  background: var(--sign-yellow);
+  color: #17130a;
+  font-weight: 700;
+}
+
+.drive-banner {
+  background: var(--panel);
+  font-size: 0.9375rem;
+}
+
+.drive-banner button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 2px 14px 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--interstate);
+  color: #fff;
+  font-weight: 700;
+}
+
+.drive-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.drive-side > * {
+  pointer-events: auto;
+}
+
+.drive-speeds {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.speed-now {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 72px;
+  padding: 6px 10px 0;
+  border-radius: 10px;
+  background: var(--ink);
+  box-shadow: 0 2px 10px rgb(28 36 48 / 0.3);
+  color: #fff;
+  font-size: 1.75rem;
+  font-weight: 850;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.3s;
+}
+
+.speed-now small {
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.speed-now[data-over] {
+  background: var(--sign-red);
+}
+
+.speed-limit {
+  display: grid;
+  justify-items: center;
+  width: 62px;
+  padding: 7px 4px 2px;
+  border-radius: 7px;
+  outline: 2.5px solid #111;
+  outline-offset: -5px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(28 36 48 / 0.3);
+  color: #111;
+  font-size: 1.75rem;
+  font-weight: 850;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-limit small {
+  max-width: 44px;
+  color: inherit;
+  font-size: 0.6875rem;
+  font-weight: 750;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.drive-recenter,
+.drive-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 3px 16px 0;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 700;
+  transition: scale 0.25s var(--spring);
+}
+
+.drive-recenter:active,
+.drive-buttons button:active {
+  scale: 0.96;
+}
+
+.drive-recenter {
+  background: var(--interstate);
+  box-shadow: 0 2px 10px rgb(28 36 48 / 0.3);
+  color: #fff;
+}
+
+.drive-buttons {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.drive-buttons button {
+  background: #e6edf7;
+  color: var(--interstate-dark);
+}
+
+.drive-buttons .drive-end {
+  background: #fbe3e6;
+  color: #8f1624;
+}
+
+.drive-buttons [data-busy] {
+  animation: turn 0.9s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.drive-bottom {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 4px 18px rgb(28 36 48 / 0.3);
+}
+
+.drive-weather {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.drive-weather svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -3px;
+}
+
+.drive-facts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 8px;
+}
+
+.drive-facts dl {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.drive-facts dt {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+.drive-facts dd {
+  font-size: 1.1875rem;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.puck {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  box-shadow: 0 2px 10px rgb(28 36 48 / 0.5);
+  pointer-events: none;
+}
+
+.puck svg {
+  display: block;
+}
+
+.app[data-view='drive'] {
+  display: block;
+}
+
+.app[data-view='drive'] .stage {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+}
+
+.app[data-view='drive'] :is(.panel, .timeline, .layer-switch, .truck, .route-badge) {
+  display: none;
+}
+
+.app[data-view='drive'] .maplibregl-ctrl-top-right {
+  display: none;
+}

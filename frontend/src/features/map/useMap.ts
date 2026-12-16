@@ -8,14 +8,17 @@ import {
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { type RefObject, useEffect, useState } from 'react'
 
+import { FitControl } from './FitControl'
+import { fenceToUsa, showUsa, styleForTrucking } from './usaMap'
+
 setWorkerUrl(workerUrl)
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
-const LOWER_48: [number, number, number, number] = [-125, 24.5, -66.5, 49.5]
 
 /** Creates the map once and hands it over when its style is ready for layers. */
 export function useMap(container: RefObject<HTMLDivElement | null>) {
   const [map, setMap] = useState<MapLibre | null>(null)
+  const [fitControl] = useState(() => new FitControl())
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -23,19 +26,25 @@ export function useMap(container: RefObject<HTMLDivElement | null>) {
     const instance = new Map({
       container: container.current!,
       style: STYLE_URL,
-      bounds: LOWER_48,
-      fitBoundsOptions: { padding: 20 },
+      center: [-96, 38.5],
+      zoom: 3.6,
+      renderWorldCopies: false,
+      pixelRatio: Math.min(devicePixelRatio, 2), // a third step costs a phone more than it shows
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
     })
+    showUsa(instance)
+    fenceToUsa(instance)
+    instance.on('resize', () => fenceToUsa(instance))
     instance.touchZoomRotate.disableRotation()
     instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+    instance.addControl(fitControl, 'top-right')
     instance.addControl(
       new AttributionControl({
         compact: true,
         customAttribution:
-          '<a href="https://open-meteo.com/">Weather by Open-Meteo</a> | Routes by Valhalla and OSRM',
+          'Weather <a href="https://open-meteo.com/">Open-Meteo</a> and <a href="https://www.weather.gov/">NWS</a>, routes Valhalla',
       }),
       'bottom-right',
     )
@@ -43,6 +52,7 @@ export function useMap(container: RefObject<HTMLDivElement | null>) {
       // The credits open by default. On a phone they would hide the route, so start them closed.
       const credits = container.current?.querySelector('.maplibregl-ctrl-attrib')
       if (innerWidth <= 860) credits?.classList.remove('maplibregl-compact-show')
+      styleForTrucking(instance)
       setMap(instance)
     })
     const slow = setTimeout(() => !instance.isStyleLoaded() && setFailed(true), 20_000)
@@ -55,9 +65,9 @@ export function useMap(container: RefObject<HTMLDivElement | null>) {
       setMap(null)
       instance.remove()
     }
-  }, [container])
+  }, [container, fitControl])
 
-  return { map, failed: failed || !hasWebGl() }
+  return { map, fitControl, failed: failed || !hasWebGl() }
 }
 
 let webGl: boolean | undefined

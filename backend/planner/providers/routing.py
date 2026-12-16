@@ -7,7 +7,7 @@ short we push the midpoint sideways, snap it to a highway and ask for a route th
 import math
 import re
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from itertools import islice
 
@@ -26,6 +26,10 @@ MAX_OVERLAP = 0.85  # share of road two routes may have in common
 # Valhalla's public server refuses trips over 1,500 km, measured straight between stops.
 VALHALLA_MAX_STRAIGHT_MI = 930
 
+HEADING_TOLERANCE = 45  # degrees either side
+BORDER_PENALTY_S = 43_200  # the most Valhalla accepts; left out of travel times
+
+TRUCK_HEIGHT_M = 4.11  # 13 ft 6 in, so mapped low bridges are avoided
 EMPTY_TRUCK_LB = 33_000  # typical tractor and dry van
 LB_PER_TONNE = 2204.62
 
@@ -48,8 +52,11 @@ class RouteOptions:
     truck_aware: bool
 
 
-def find_routes(origin: Point, destination: Point, load_lb: float) -> RouteOptions:
-    return _find_routes(origin, destination, _gross_tonnes(load_lb))
+def find_routes(
+    origin: Point, destination: Point, load_lb: float, heading: int | None = None
+) -> RouteOptions:
+    """A heading keeps a moving truck on its own road, not one that crosses above or below it."""
+    return _find_routes(origin, destination, _gross_tonnes(load_lb), heading)
 
 
 def _gross_tonnes(load_lb: float) -> int:
@@ -58,14 +65,16 @@ def _gross_tonnes(load_lb: float) -> int:
 
 
 @lru_cache(maxsize=64)
-def _find_routes(origin: Point, destination: Point, gross_tonnes: int) -> RouteOptions:
+def _find_routes(
+    origin: Point, destination: Point, gross_tonnes: int, heading: int | None
+) -> RouteOptions:
     if distance_mi(origin, destination) <= VALHALLA_MAX_STRAIGHT_MI:
-        engine = Valhalla(gross_tonnes)
+        engine = Valhalla(gross_tonnes, heading)
         try:
             return RouteOptions(_collect(engine, origin, destination), truck_aware=True)
         except (NoRouteError, ProviderError):
             pass  # a truck ban blocks the only road, or the server is down
-    return RouteOptions(_collect(Osrm(), origin, destination), truck_aware=False)
+    return RouteOptions(_collect(Osrm(heading), origin, destination), truck_aware=False)
 
 
 def _collect(engine, origin: Point, destination: Point) -> list[Route]:
@@ -96,7 +105,9 @@ def _detour(engine, origin: Point, via: Point, destination: Point) -> list[Route
     if len(halves) < 2:
         return []
     first, second = halves
-    return [Route(first.points + second.points, first.steps + second.steps)]
+    # The via point is ours, not a stop: drop "arrive" and "depart" where the halves meet.
+    steps = [replace(first.steps[-1], instruction=""), replace(second.steps[0], instruction="")]
+    return [Route(first.points + second.points, [*first.steps[:-1], *steps, *second.steps[1:]])]
 
 
 def _useful_vias(origin: Point, destination: Point, routes: list[Route]) -> list[Point]:
@@ -158,16 +169,37 @@ def snap_to_highways(points: list[Point]) -> list[Point]:
     return [(edge["correlated_lat"], edge["correlated_lon"]) for edge in nearest]
 
 
+# https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#maneuver-types
+VALHALLA_TURNS = {
+    **dict.fromkeys((1, 2, 3), "depart"),
+    **dict.fromkeys((4, 5, 6), "arrive"),
+    **dict.fromkeys((10, 11), "right"),
+    **dict.fromkeys((14, 15), "left"),
+    **dict.fromkeys((9, 18, 20, 23), "slight-right"),
+    **dict.fromkeys((16, 19, 21, 24), "slight-left"),
+    **dict.fromkeys((12, 13), "u-turn"),
+    **dict.fromkeys((25, 37, 38), "merge"),
+    **dict.fromkeys((26, 27), "roundabout"),
+}
+
+
 class Valhalla:
     """Truck routing: respects weight, height and truck bans mapped in OpenStreetMap."""
 
     max_straight_mi = VALHALLA_MAX_STRAIGHT_MI
 
-    def __init__(self, gross_tonnes: int):
+    def __init__(self, gross_tonnes: int, heading: int | None = None):
         self.tonnes = gross_tonnes
+        self.heading = heading
 
     def routes(self, stops: list[Point], alternatives: bool = False) -> list[Route]:
         ends = {0, len(stops) - 1}
+        locations = [
+            {"lat": lat, "lon": lon, "type": "break" if i in ends else "through"}
+            for i, (lat, lon) in enumerate(stops)
+        ]
+        if self.heading is not None:
+            locations[0] |= {"heading": self.heading, "heading_tolerance": HEADING_TOLERANCE}
         status, body = request_json(
             "routing",
             "POST",
@@ -175,13 +207,18 @@ class Valhalla:
             accept=(400,),
             json={
                 "costing": "truck",
-                "costing_options": {"truck": {"weight": self.tonnes}},
+                "costing_options": {
+                    "truck": {
+                        "weight": self.tonnes,
+                        "height": TRUCK_HEIGHT_M,
+                        # Stay in the US: a shortcut through Ontario means customs twice.
+                        "country_crossing_cost": BORDER_PENALTY_S,
+                        "country_crossing_penalty": BORDER_PENALTY_S,
+                    }
+                },
                 "units": "miles",
                 "alternates": ROUTES_WANTED - 1 if alternatives else 0,
-                "locations": [
-                    {"lat": lat, "lon": lon, "type": "break" if i in ends else "through"}
-                    for i, (lat, lon) in enumerate(stops)
-                ],
+                "locations": locations,
             },
         )
         if status == 400:
@@ -195,7 +232,13 @@ class Valhalla:
         for leg in trip["legs"]:
             points += decode_polyline(leg["shape"])
             steps += [
-                Step(m["length"], m["time"], road_numbers(m.get("street_names", ())))
+                Step(
+                    m["length"],
+                    m["time"],
+                    road_numbers(m.get("street_names", ())),
+                    VALHALLA_TURNS.get(m["type"], "straight"),
+                    m["instruction"],
+                )
                 for m in leg["maneuvers"]
             ]
         return Route(points, steps)
@@ -206,6 +249,9 @@ class Osrm:
 
     METERS_PER_MILE = 1609.344
     max_straight_mi = math.inf
+
+    def __init__(self, heading: int | None = None):
+        self.heading = heading
 
     def routes(self, stops: list[Point], alternatives: bool = False) -> list[Route]:
         path = ";".join(f"{lon},{lat}" for lat, lon in stops)
@@ -220,9 +266,15 @@ class Osrm:
                 "geometries": "polyline6",
                 "steps": "true",
                 "continue_straight": "true",
+                **self._bearings(len(stops)),
             },
         )
         return [self._parse(route) for route in body.get("routes", [])]
+
+    def _bearings(self, stops: int) -> dict[str, str]:
+        if self.heading is None:
+            return {}
+        return {"bearings": f"{self.heading},{HEADING_TOLERANCE}" + ";" * (stops - 1)}
 
     def _parse(self, route: dict) -> Route:
         steps = [
@@ -230,6 +282,7 @@ class Osrm:
                 step["distance"] / self.METERS_PER_MILE,
                 step["duration"],
                 road_numbers(step.get("ref", "").split(";")),
+                *_osrm_direction(step),
             )
             for leg in route["legs"]
             for step in leg["steps"]
@@ -241,3 +294,44 @@ def road_numbers(names) -> tuple[str, ...]:
     """ "I 80 West" and "I 80" both become "I-80". Local street names are dropped."""
     matches = (ROAD_NUMBER.match(name.strip()) for name in names)
     return tuple(dict.fromkeys(f"{m[1]}-{m[2]}" for m in matches if m))
+
+
+OSRM_VERBS = {
+    "merge": "Merge",
+    "on ramp": "Take the ramp",
+    "off ramp": "Take the exit",
+    "fork": "Keep",
+    "roundabout": "Enter the roundabout",
+    "rotary": "Enter the roundabout",
+}
+
+
+def _osrm_direction(step: dict) -> tuple[str, str]:
+    """OSRM sends codes and no sentence, so this writes one."""
+    maneuver = step["maneuver"]
+    kind, side = maneuver["type"], maneuver.get("modifier", "straight")
+    road = step.get("ref", "").split(";")[0].strip() or step.get("name", "")
+    if kind == "depart":
+        return "depart", f"Start on {road}" if road else "Start driving"
+    if kind == "arrive":
+        return "arrive", "You have arrived"
+
+    onto = f" onto {road}" if road else ""
+    if signed := step.get("destinations", "").split(":")[-1].split(",")[0].strip():
+        onto += f" toward {signed}"
+    if kind in ("new name", "notification") or side == "straight" and kind not in OSRM_VERBS:
+        return "straight", f"Continue{onto}"
+    if side == "uturn":
+        return "u-turn", f"Make a U-turn{onto}"
+
+    plain_side = side.removeprefix("slight ").removeprefix("sharp ")
+    if kind in OSRM_VERBS:
+        verb = OSRM_VERBS[kind]
+        if kind == "fork":
+            verb += f" {plain_side}"
+        turn = {"merge": "merge", "roundabout": "roundabout", "rotary": "roundabout"}.get(kind)
+        return turn or (f"slight-{plain_side}" if plain_side != "straight" else "straight"), (
+            verb + onto
+        )
+    turn = side.replace(" ", "-") if side.startswith("slight") else plain_side
+    return turn, f"{'Bear' if side.startswith('slight') else 'Turn'} {plain_side}{onto}"

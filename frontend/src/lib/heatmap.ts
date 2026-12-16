@@ -4,7 +4,10 @@ import { LEVEL_COLOR, LEVELS, severity } from './risk'
 export type HeatmapLayer = 'risk' | Cause
 
 const CAUSES: Cause[] = ['wind', 'rain', 'snow']
-const MAX_PIXELS = 560 // longest side of the canvas; the GPU smooths the rest
+// Longest side of the canvas. The GPU smooths the rest, and a phone shows it smaller anyway.
+const MAX_PIXELS = innerWidth <= 860 ? 260 : 400
+const NEIGHBOURS = 12 // forecasts blended into each pixel: 9 from the grid, 3 from the road
+const ROAD_REACH_MILES = 14 // how far a checkpoint's own forecast outweighs the grid
 const CORRIDOR_MILES = 40 // matches CORRIDOR_MI in the API
 const MILES_PER_DEGREE = 69
 const SHADES = 64 // colour table entries per risk level
@@ -31,9 +34,10 @@ export class HeatmapPainter {
   readonly #image: ImageData
   readonly #pixels: Uint32Array // offsets of the pixels inside the corridor
   readonly #opacity: Float32Array // 1 over the road, fading to 0 at the corridor edge
-  readonly #nodes: Int32Array // four surrounding values per pixel
+  readonly #nodes: Int32Array // the values around each pixel
   readonly #weights: Float32Array
   readonly #blended: Record<Cause, Float32Array>
+  readonly #active: Cause[]
 
   constructor(heatmap: Heatmap, thresholds: Record<Cause, Thresholds>, routes: Route[]) {
     this.#heatmap = heatmap
@@ -76,34 +80,60 @@ export class HeatmapPainter {
     for (let i = 0; i < mask.length; i++) if (mask[i] > 0) pixels.push(i)
     this.#pixels = Uint32Array.from(pixels)
     this.#opacity = Float32Array.from(pixels, (i) => mask[i])
-    this.#nodes = new Int32Array(pixels.length * 4)
-    this.#weights = new Float32Array(pixels.length * 4)
+    this.#nodes = new Int32Array(pixels.length * NEIGHBOURS).fill(-1)
+    this.#weights = new Float32Array(pixels.length * NEIGHBOURS)
 
+    const milesPerColumn = heatmap.step * MILES_PER_DEGREE * Math.cos(middle)
+    const milesPerRow = heatmap.step * MILES_PER_DEGREE
+    const road = heatmap.road_points.map(([lon, lat]) => ({
+      x: (lon - heatmap.west) / heatmap.step,
+      y: (lat - heatmap.south) / heatmap.step,
+    }))
     pixels.forEach((pixel, n) => {
       const x = (((pixel % width) + 0.5) / width) * (heatmap.columns - 1)
       const lat = latitude(top - ((Math.floor(pixel / width) + 0.5) / height) * spanY)
       const y = (lat - heatmap.south) / heatmap.step
-      const column = Math.min(Math.floor(x), heatmap.columns - 2)
-      const row = Math.min(Math.max(Math.floor(y), 0), heatmap.rows - 2)
-      const [fx, fy] = [x - column, y - row]
-      const corners = [
-        [row, column, (1 - fx) * (1 - fy)],
-        [row, column + 1, fx * (1 - fy)],
-        [row + 1, column, (1 - fx) * fy],
-        [row + 1, column + 1, fx * fy],
-      ]
-      corners.forEach(([r, c, weight], k) => {
-        this.#nodes[n * 4 + k] = slot[r * heatmap.columns + c]
-        this.#weights[n * 4 + k] = weight
-      })
+      let k = n * NEIGHBOURS
+      const add = (node: number, weight: number) => {
+        this.#nodes[k] = node
+        this.#weights[k++] = weight
+      }
+
+      // Round falloff from the nine nearest grid points. Plain bilinear blending draws a lone
+      // windy point as a diamond.
+      for (let row = Math.round(y) - 1; row <= Math.round(y) + 1; row++) {
+        for (let column = Math.round(x) - 1; column <= Math.round(x) + 1; column++) {
+          const isInside = row >= 0 && column >= 0 && row < heatmap.rows && column < heatmap.columns
+          const node = isInside ? slot[row * heatmap.columns + column] : -1
+          add(node, Math.exp(-((column - x) ** 2 + (row - y) ** 2) / 0.36))
+        }
+      }
+
+      // Near the road the checkpoints know better: they are closer together and what is scored.
+      const near = road
+        .map((point, i) => ({
+          node: heatmap.nodes.length + i,
+          miles: Math.hypot((point.x - x) * milesPerColumn, (point.y - y) * milesPerRow),
+        }))
+        .filter(({ miles }) => miles < ROAD_REACH_MILES * 2)
+        .sort((a, b) => a.miles - b.miles)
+        .slice(0, NEIGHBOURS - 9)
+      for (const { node, miles } of near)
+        add(node, 80 * Math.exp(-((miles / ROAD_REACH_MILES) ** 2) * 2.5))
     })
 
-    const blank = () => new Float32Array(heatmap.nodes.length)
+    const blank = () => new Float32Array(heatmap.nodes.length + heatmap.road_points.length)
     this.#blended = { wind: blank(), rain: blank(), snow: blank() }
+    // Most trips are dry. Leaving out a cause that never reaches Moderate saves a third of a frame.
+    this.#active = CAUSES.filter(
+      (cause) =>
+        cause === 'wind' ||
+        heatmap[cause].some((hour) => hour.some((value) => (value ?? 0) >= thresholds[cause][0])),
+    )
   }
 
   paint(hour: number, layer: HeatmapLayer) {
-    const causes = layer === 'risk' ? CAUSES : [layer]
+    const causes = layer === 'risk' ? this.#active : [layer]
     causes.forEach((cause) => this.#blendHours(cause, hour))
 
     const data = new Uint32Array(this.#image.data.buffer)
@@ -115,7 +145,7 @@ export class HeatmapPainter {
         const values = this.#blended[cause]
         let sum = 0
         let total = 0
-        for (let k = n * 4; k < n * 4 + 4; k++) {
+        for (let k = n * NEIGHBOURS; k < (n + 1) * NEIGHBOURS; k++) {
           const value = nodes[k] < 0 ? NaN : values[nodes[k]]
           if (value === value) {
             sum += value * weights[k]
@@ -164,12 +194,14 @@ function corridorMask(
 
   const path = new Path2D()
   for (const route of routes) {
-    const line = route.checkpoints.flatMap((checkpoint) => checkpoint.path)
-    line.forEach((position, i) => {
+    let [lastX, lastY] = [NaN, NaN]
+    for (const position of route.road.points) {
       const [x, y] = toPixel(position)
-      if (i) path.lineTo(x, y)
-      else path.moveTo(x, y)
-    })
+      if (Math.hypot(x - lastX, y - lastY) < 2) continue // closer than anyone can see
+      if (Number.isNaN(lastX)) path.moveTo(x, y)
+      else path.lineTo(x, y)
+      ;[lastX, lastY] = [x, y]
+    }
   }
 
   const STEPS = 10

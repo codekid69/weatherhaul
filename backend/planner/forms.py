@@ -24,13 +24,17 @@ class PointField(forms.CharField):
             lat, lon = (float(part) for part in text.split(","))
         except ValueError:
             raise forms.ValidationError("Pick a place from the list.") from None
-        if not (14 <= lat <= 72 and -170 <= lon <= -50):
-            raise forms.ValidationError("Pick a place in North America.")
+        if not (24.3 <= lat <= 49.5 and -125 <= lon <= -66.8):
+            raise forms.ValidationError("Pick a place in the lower 48 states.")
         return lat, lon
 
 
 class PlaceSearchForm(forms.Form):
     q = forms.CharField(min_length=2, max_length=120, strip=True)
+
+
+class RoadAheadForm(forms.Form):
+    line = forms.RegexField(r"^[?-~]{4,6000}$")  # an encoded polyline of a few dozen miles
 
 
 class TripForm(forms.Form):
@@ -51,7 +55,11 @@ class TripForm(forms.Form):
         },
     )
     interval = forms.TypedChoiceField(coerce=int, choices=[(i, i) for i in INTERVALS])
-    storm = forms.BooleanField(required=False)
+    # 1, or the departure (unix time) a storm was first drawn for, so leaving later meets the
+    # same storm further along and not a new one.
+    storm = forms.IntegerField(required=False, min_value=0)
+    rest = forms.BooleanField(required=False)
+    heading = forms.IntegerField(required=False, min_value=0, max_value=360)
 
     def clean(self):
         data = super().clean()
@@ -74,6 +82,12 @@ class TripForm(forms.Form):
             self.add_error("departure", f"Forecasts reach {MAX_DAYS_AHEAD} days ahead.")
         return departure
 
+    @staticmethod
+    def _storm_anchor(data: dict) -> float | None:
+        if not data["storm"]:
+            return None
+        return data["departure"].timestamp() if data["storm"] == 1 else data["storm"]
+
     def trip(self) -> TripRequest:
         data = self.cleaned_data
         return TripRequest(
@@ -82,5 +96,7 @@ class TripForm(forms.Form):
             departure=data["departure"],
             load_lb=data["load_lb"],
             interval_mi=data["interval"],
-            simulate_storm=data["storm"],
+            storm_anchor=self._storm_anchor(data),
+            rest_breaks=data["rest"],
+            heading=data["heading"],
         )

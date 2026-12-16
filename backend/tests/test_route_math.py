@@ -1,12 +1,12 @@
 import pytest
 
-from planner.domain.checkpoints import checkpoint_miles, path_between, place_checkpoints
+from planner.domain.checkpoints import checkpoint_miles, place_checkpoints
 from planner.domain.geo import (
     Footprint,
-    cumulative_miles,
     decode_polyline,
     distance_mi,
     doubles_back,
+    encode_polyline,
     simplify,
 )
 from planner.domain.route import Route, Step, name_routes
@@ -62,12 +62,6 @@ def test_owned_miles_cover_the_route_exactly_once(route):
     assert all(a.end_mile == b.start_mile for a, b in zip(checkpoints, checkpoints[1:]))
 
 
-def test_paths_of_neighbours_join(route):
-    a, b = path_between(route, 0, 12.5), path_between(route, 12.5, 37.5)
-    assert a[-1] == b[0]
-    assert cumulative_miles(b)[-1] == pytest.approx(25, abs=0.01)
-
-
 def test_route_names_show_the_main_road_and_what_is_different():
     north = Route(eastward(), [Step(60, 1, ("I-80",)), Step(40, 1, ("I-76",))])
     south = Route(
@@ -91,3 +85,23 @@ def test_out_and_back_is_detected():
 def test_simplify_drops_straight_points_and_keeps_corners():
     corner = [(0, 0), (0, 0.5), (0, 1), (0.5, 1), (1, 1)]
     assert simplify(corner, 0.1) == [(0, 0), (0, 1), (1, 1)]
+
+
+def test_polyline_survives_a_round_trip():
+    points = [(38.5, -120.2), (40.7, -120.95), (43.252, -126.453), (43.252, -126.453)]
+    decoded = decode_polyline(encode_polyline(points), precision=5)
+    assert decoded == [pytest.approx(p) for p in points]
+
+
+def test_directions_carry_the_mile_they_start_at():
+    steps = [
+        Step(40, 1, turn="depart", instruction="Drive east."),
+        Step(60, 1, turn="right", instruction="Turn right."),
+        Step(0, 0, turn="arrive", instruction="You have arrived."),
+    ]
+    directions = Route(eastward(), steps).directions()
+    assert [(round(mile), step.turn) for mile, step in directions] == [
+        (0, "depart"),
+        (40, "right"),
+        (100, "arrive"),
+    ]

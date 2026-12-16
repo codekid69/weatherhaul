@@ -1,19 +1,23 @@
 import logging
+import time
 from functools import wraps
 
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET
 
 from .errors import PlannerError
-from .forms import PlaceSearchForm, TripForm
+from .examples import roughest
+from .forms import PlaceSearchForm, RoadAheadForm, TripForm
 from .presenters import present_plan
-from .providers import places
+from .providers import alerts as alert_service
+from .providers import places, road_ahead
 from .service import plan_trip
 from .timezones import timezone_at
 
 logger = logging.getLogger(__name__)
 
 PLAN_CACHE = "public, max-age=0, s-maxage=600"
+EXAMPLES_CACHE = "public, max-age=0, s-maxage=300, stale-while-revalidate=3600"
 PLACES_CACHE = "public, max-age=3600, s-maxage=86400"
 
 
@@ -50,6 +54,41 @@ def search_places(request: HttpRequest) -> JsonResponse:
         for place in places.search(form.cleaned_data["q"].lower())
     ]
     return JsonResponse({"places": found}, headers={"Cache-Control": PLACES_CACHE})
+
+
+@require_GET
+@json_errors
+def examples(request: HttpRequest) -> JsonResponse:
+    try:
+        alerts = alert_service.current()
+    except PlannerError:
+        alerts = []  # the trips are still worth trying
+    return JsonResponse(
+        {"examples": roughest(alerts, time.time())}, headers={"Cache-Control": EXAMPLES_CACHE}
+    )
+
+
+@require_GET
+@json_errors
+def look_ahead(request: HttpRequest) -> JsonResponse:
+    form = RoadAheadForm(request.GET)
+    if not form.is_valid():
+        return _invalid(form)
+    return JsonResponse(
+        {
+            "stretches": [
+                {
+                    "from": round(s.start_mile, 2),
+                    "to": round(s.end_mile, 2),
+                    "speed_limit": s.speed_limit,
+                    "level": s.level,
+                    "grade": s.grade,
+                }
+                for s in road_ahead.look(form.cleaned_data["line"])
+            ]
+        },
+        headers={"Cache-Control": PLACES_CACHE},
+    )
 
 
 @require_GET

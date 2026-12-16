@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Plan, Route } from '../api/types'
-import { calmerAlternative, explainChoice } from './explain'
+import * as explain from './explain'
+
+// Durations use non-breaking spaces. Plain ones keep the expectations readable.
+const plain = (text: string | null) => text && text.replaceAll('\u00a0', ' ')
+const explainChoice = (p: Plan) => plain(explain.explainChoice(p))
+const calmerAlternative = (p: Plan) => plain(explain.calmerAlternative(p))
 
 const route = (id: string, hours: number, noTravel = 0) =>
   ({ id, seconds: hours * 3600, exposure: { miles: { no_travel: noTravel } } }) as Route

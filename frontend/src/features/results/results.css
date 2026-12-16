@@ -7,6 +7,36 @@
   color: #fff;
 }
 
+.sign {
+  transition:
+    opacity 0.3s var(--spring),
+    translate 0.5s var(--spring);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+.sign-action {
+  position: relative; /* above the painted border */
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 12px 7px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  text-align: left;
+}
+
+.sign-action small {
+  display: block;
+  color: #d3dae2;
+  font-weight: 400;
+}
+
 .sign::before {
   content: '';
   position: absolute;
@@ -67,6 +97,10 @@
   border-bottom: 1px solid var(--line);
   background: none;
   text-align: left;
+}
+
+.route-card:active {
+  background: #dfe9f6;
 }
 
 .route-card:hover {
@@ -146,6 +180,48 @@
 .route-risk span + span {
   color: var(--ink-soft);
   white-space: nowrap;
+}
+
+.alerts {
+  padding: 16px var(--gutter) 2px;
+}
+
+.alerts h3 {
+  margin-bottom: 8px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.alerts li {
+  padding: 9px 12px 7px;
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.alerts li + li {
+  margin-top: 6px;
+}
+
+.alerts li[data-warning] {
+  background: #fbe9eb;
+}
+
+.alerts a {
+  font-weight: 700;
+}
+
+.alerts li[data-warning] a {
+  color: #7d1320;
+}
+
+.alerts span {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.route-risk small:last-child {
+  text-align: right;
 }
 
 .routes + .notice {
@@ -237,6 +313,10 @@
 }
 
 @media (max-width: 860px) {
+  .checkpoints td {
+    padding-block: 12px 9px;
+  }
+
   .sign {
     margin-top: 2px;
   }
@@ -244,4 +324,36 @@
   .checkpoints th {
     position: static;
   }
+}
+
+.route-warning {
+  width: 20px;
+  height: 20px;
+  color: var(--sign-red);
+}
+
+.alerts li > .lucide {
+  float: right;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  color: var(--ink-soft);
+}
+
+.alerts li[data-warning] > .lucide {
+  color: var(--sign-red);
+}
+
+.sign-action .lucide {
+  margin-right: 4px;
+}
+
+.checkpoints th .lucide {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.route-card,
+.checkpoints tbody tr {
+  transition: background-color 0.2s;
 }

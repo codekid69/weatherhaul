@@ -91,9 +91,13 @@ def _pick(exposures: list[Exposure], contenders: list[int]) -> tuple[int, dict[i
     return contenders[0], beaten_on
 
 
-def verdict(exposure: Exposure) -> str:
-    """What to tell the driver about the best route: "stop", "caution" or "go"."""
+def verdict(exposure: Exposure, official_warning: bool = False) -> str:
+    """What to tell the driver about the best route: "stop", "caution" or "go".
+
+    An official warning never changes a risk level or the ranking, which follow the brief. It does
+    rule out an unqualified "go".
+    """
     if exposure.miles[Level.NO_TRAVEL] > 0:
         return "stop"
     risky = exposure.worst >= Level.HIGH or exposure.miles[Level.NO_DATA] > 0
-    return "caution" if risky else "go"
+    return "caution" if risky or official_warning else "go"

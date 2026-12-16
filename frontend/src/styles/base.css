@@ -19,6 +19,7 @@
   --risk-no_data: #98a2b0;
 
   --radius: 6px;
+  --spring: cubic-bezier(0.22, 1, 0.36, 1); /* quick start, soft landing, no bounce */
   --gutter: 20px;
 
   font-family: 'Overpass Variable', system-ui, sans-serif;
@@ -28,6 +29,7 @@
   background: var(--panel);
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent; /* controls show their own pressed state */
 }
 
 *,
@@ -66,9 +68,36 @@ button {
   touch-action: manipulation;
 }
 
+a {
+  color: var(--interstate);
+}
+
 small {
   font-size: 0.8125rem;
   color: var(--ink-soft);
+}
+
+/* One icon set, sized by the text it sits with. Overpass sits high, so icons are nudged up. */
+.lucide {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  margin-top: -0.2em;
+  vertical-align: middle;
+}
+
+:is(.button-main, .button-quiet) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+::view-transition-group(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: var(--spring);
 }
 
 :focus-visible {
@@ -114,6 +143,23 @@ small {
   padding: 18px var(--gutter) 14px;
 }
 
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+.brand img {
+  display: block;
+}
+
+.brand h1 {
+  padding-top: 4px;
+}
+
 .masthead h1 {
   font-size: 1.5rem;
   font-weight: 850;
@@ -122,6 +168,7 @@ small {
 }
 
 .masthead p {
+  margin-top: 6px;
   color: var(--ink-soft);
   font-size: 0.9375rem;
 }
@@ -131,7 +178,7 @@ small {
   min-height: 48px;
   padding: 4px 20px 0;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 10px;
   background: var(--interstate);
   color: #fff;
   font-size: 1.0625rem;
@@ -157,6 +204,24 @@ small {
   font-weight: 650;
 }
 
+/* Every press answers at once, then eases back. */
+:is(.button-main, .button-quiet, .play, .quick-picks button, .sign-action, .swap, .route-badge) {
+  transition: scale 0.25s var(--spring);
+}
+
+:is(
+  .button-main,
+  .button-quiet,
+  .play,
+  .quick-picks button,
+  .sign-action,
+  .swap,
+  .route-badge
+):active {
+  scale: 0.96;
+  transition-duration: 0.06s;
+}
+
 .button-quiet:hover {
   border-color: var(--ink-soft);
 }
@@ -167,6 +232,13 @@ small {
   border-radius: var(--radius);
   background: var(--field);
   font-size: 0.9375rem;
+}
+
+.notice-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .notice-error {
@@ -239,8 +311,7 @@ small {
 
 @media (max-width: 860px) {
   .app {
-    display: flex;
-    flex-direction: column;
+    display: block;
     height: auto;
     min-height: 100dvh;
   }
@@ -248,21 +319,60 @@ small {
   .panel {
     overflow: visible;
     border-right: 0;
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
-  .stage {
-    height: 46dvh;
-    min-height: 320px;
+  .app[data-view='form'] .stage {
+    display: none;
   }
 
-  /* With a plan, the map leads and stays put while results scroll under it. */
-  .app[data-planned] .stage {
-    order: -1;
+  /*
+   * With a plan, the map fills the top and stays there while the results scroll over it like a
+   * sheet. It is ordinary page scrolling, so momentum and interruption come from the phone.
+   */
+  .app[data-view='plan'] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app[data-view='plan'] .stage {
     position: sticky;
     top: 0;
-    z-index: 2;
-    height: 58dvh;
-    border-bottom: 1px solid var(--line);
+    order: -1;
+    flex: none;
+    height: 66dvh;
+  }
+
+  .app[data-view='plan'] .panel {
+    position: relative;
+    z-index: 6;
+    flex: 1 0 auto;
+    margin-top: -12px;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgb(28 36 48 / 0.2);
+  }
+
+  .app[data-view='plan'] .panel::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 8px auto 10px;
+    border-radius: 3px;
+    background: #c3ccd5;
+  }
+
+  .app[data-view='plan'] .masthead {
+    padding: 0 var(--gutter) 10px;
+  }
+
+  .app[data-view='plan'] .brand img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .app[data-view='plan'] .brand h1 {
+    font-size: 1.125rem;
   }
 }
 

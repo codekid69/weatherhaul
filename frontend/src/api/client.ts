@@ -1,4 +1,5 @@
-import type { Place, Plan, Trip } from './types'
+import { readRoad, stretch } from '../lib/road'
+import type { Checkpoint, Example, Place, Plan, RoadAhead, Route, Trip } from './types'
 
 export type TripField = 'origin' | 'destination' | 'departure' | 'load_lb' | 'interval'
 export type FieldErrors = Partial<Record<TripField, string>>
@@ -33,8 +34,23 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   return body.places
 }
 
-export function fetchPlan(trip: Trip, signal?: AbortSignal): Promise<Plan> {
-  return get<Plan>(
+export async function fetchExamples(signal?: AbortSignal): Promise<Example[]> {
+  const body = await get<{ examples: Example[] }>('/api/examples', {}, signal)
+  return body.examples
+}
+
+export async function fetchRoadAhead(line: string, signal?: AbortSignal): Promise<RoadAhead[]> {
+  const body = await get<{ stretches: RoadAhead[] }>('/api/road-ahead', { line }, signal)
+  return body.stretches
+}
+
+type RouteJson = Omit<Route, 'road' | 'checkpoints'> & {
+  line: string
+  checkpoints: Omit<Checkpoint, 'path'>[]
+}
+
+export async function fetchPlan(trip: Trip, signal?: AbortSignal): Promise<Plan> {
+  const plan = await get<Omit<Plan, 'routes'> & { routes: RouteJson[] }>(
     '/api/plan',
     {
       origin: `${trip.origin.lat},${trip.origin.lon}`,
@@ -42,8 +58,25 @@ export function fetchPlan(trip: Trip, signal?: AbortSignal): Promise<Plan> {
       departure: trip.departure,
       load_lb: String(trip.loadLb),
       interval: String(trip.intervalMi),
-      ...(trip.storm && { storm: '1' }),
+      ...(trip.storm && { storm: String(Number(trip.storm)) }),
+      ...(trip.restBreaks && { rest: '1' }),
+      ...(trip.heading !== undefined && { heading: String(Math.round(trip.heading)) }),
     },
     signal,
   )
+  return { ...plan, routes: plan.routes.map(readRoute) }
+}
+
+/** Give each checkpoint its stretch of road: up to halfway to its neighbours. */
+function readRoute({ line, checkpoints, ...route }: RouteJson): Route {
+  const road = readRoad(line, route.miles)
+  const edge = (i: number) => (checkpoints[i - 1].mile + checkpoints[i].mile) / 2
+  return {
+    ...route,
+    road,
+    checkpoints: checkpoints.map((checkpoint, i) => ({
+      ...checkpoint,
+      path: stretch(road, i ? edge(i) : 0, i < checkpoints.length - 1 ? edge(i + 1) : route.miles),
+    })),
+  }
 }

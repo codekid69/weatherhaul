@@ -1,11 +1,19 @@
+import { Clock } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
-import type { Plan } from '../../api/types'
+import type { Plan, Verdict } from '../../api/types'
 import { calmerAlternative, explainChoice, routeName } from '../../lib/explain'
-import { dayClock, duration, miles } from '../../lib/format'
+import { dayClock, duration, miles, weekdayClock } from '../../lib/format'
 
 /** The recommendation as a road sign: guide green, warning yellow or stop red. */
-export function VerdictSign({ plan, takeFocus }: { plan: Plan; takeFocus: boolean }) {
+interface Props {
+  plan: Plan
+  takeFocus: boolean
+  onLeaveAt: (departure: number) => void
+}
+
+export function VerdictSign({ plan, takeFocus, onLeaveAt }: Props) {
+  const later = plan.later_departure
   const heading = useRef<HTMLHeadingElement>(null)
   // The form that had focus is gone. Moving it here also reads the answer to screen readers.
   useEffect(() => {
@@ -41,8 +49,21 @@ export function VerdictSign({ plan, takeFocus }: { plan: Plan; takeFocus: boolea
           </p>
         </>
       )}
+      {later && (
+        <button className="sign-action" onClick={() => onLeaveAt(later.departure)}>
+          <Clock aria-hidden="true" />
+          Leave {weekdayClock(later.departure, plan.trip.origin_timezone)} instead
+          <small>{LATER[later.verdict]}</small>
+        </button>
+      )}
     </section>
   )
+}
+
+const LATER: Record<Verdict, string> = {
+  go: 'Low or Moderate risk, no official warnings',
+  caution: 'No more No Travel weather',
+  stop: '',
 }
 
 function cautions({ routes: [best] }: Plan) {
@@ -51,7 +72,9 @@ function cautions({ routes: [best] }: Plan) {
     severe > 0 && `${miles(severe)} of Severe`,
     high > 0 && `${miles(high)} of High`,
   ].filter(Boolean)
+  const warnings = best.alerts.filter((alert) => alert.is_warning).map((alert) => alert.event)
   return [
+    warnings.length > 0 && `${warnings.join(' and ')} in force on this route.`,
     risky.length > 0 && `Expect ${risky.join(' and ')} risk on the way.`,
     no_data > 0 && `${miles(no_data)} have no forecast.`,
   ]

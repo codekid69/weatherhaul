@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { type KeyboardEvent, useEffect, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react'
 
 import { searchPlaces } from '../../api/client'
 import type { Place } from '../../api/types'
@@ -7,6 +7,7 @@ import type { Place } from '../../api/types'
 interface Props {
   id: string
   label: string
+  icon: ReactNode
   value: Place | null
   error?: string
   onChange: (place: Place | null) => void
@@ -15,7 +16,7 @@ interface Props {
 const fullName = (place: Place) => [place.name, place.detail].filter(Boolean).join(', ')
 
 /** A search box that only accepts places from its list (ARIA combobox pattern). */
-export function PlacePicker({ id, label, value, error, onChange }: Props) {
+export function PlacePicker({ id, label, icon, value, error, onChange }: Props) {
   const [text, setText] = useState(value ? fullName(value) : '')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -68,6 +69,9 @@ export function PlacePicker({ id, label, value, error, onChange }: Props) {
   return (
     <div className="field place">
       <label htmlFor={id}>{label}</label>
+      <span className="place-icon" aria-hidden="true">
+        {icon}
+      </span>
       <input
         id={id}
         role="combobox"
@@ -79,6 +83,8 @@ export function PlacePicker({ id, label, value, error, onChange }: Props) {
         aria-describedby={error ? `${id}-error` : undefined}
         autoComplete="off"
         spellCheck={false}
+        autoCapitalize="words"
+        enterKeyHint="search"
         placeholder="City, address or truck stop"
         value={text}
         onChange={(event) => {

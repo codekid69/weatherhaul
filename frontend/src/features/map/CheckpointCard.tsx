@@ -1,3 +1,5 @@
+import { CloudRain, Snowflake, Wind } from 'lucide-react'
+
 import type { Checkpoint } from '../../api/types'
 import { dayClock, pounds } from '../../lib/format'
 import { formatReading, LEVEL_LABEL } from '../../lib/risk'
@@ -12,13 +14,19 @@ export function CheckpointCard({ checkpoint, loadLb }: { checkpoint: Checkpoint;
       </h4>
       {weather ? (
         <dl>
-          <dt>Wind</dt>
+          <dt>
+            <Wind aria-hidden="true" /> Wind
+          </dt>
           <dd data-cause={cause === 'wind' || undefined}>
             {formatReading('wind', weather)} <small>gusts {Math.round(weather.gust)}</small>
           </dd>
-          <dt>Rain</dt>
+          <dt>
+            <CloudRain aria-hidden="true" /> Rain
+          </dt>
           <dd data-cause={cause === 'rain' || undefined}>{formatReading('rain', weather)}</dd>
-          <dt>Snow</dt>
+          <dt>
+            <Snowflake aria-hidden="true" /> Snow
+          </dt>
           <dd data-cause={cause === 'snow' || undefined}>{formatReading('snow', weather)}</dd>
         </dl>
       ) : (

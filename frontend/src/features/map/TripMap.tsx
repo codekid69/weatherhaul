@@ -5,15 +5,22 @@ import { useEffect, useMemo, useRef } from 'react'
 
 import type { Focus } from '../../App'
 import type { Plan, Route } from '../../api/types'
+import type { Drive } from '../../lib/drive'
 import type { HeatmapLayer } from '../../lib/heatmap'
+import { useMapOptions } from '../../lib/map-options'
 import type { Playhead } from '../../lib/playhead'
 import { buildTrack, positionAt } from '../../lib/track'
+import { useDriveMap } from '../drive/useDriveMap'
 import { CheckpointCard } from './CheckpointCard'
 import { LayerSwitch } from './LayerSwitch'
+import { MapMenu } from './MapMenu'
+import { useBaseLayers } from './useBaseLayers'
 import { useHeatmap } from './useHeatmap'
 import { useMap } from './useMap'
 import { usePortal } from './usePortal'
 import { useRouteLayers } from './useRouteLayers'
+
+const CARD_ROOM = 270 // pixels a checkpoint card needs above its point
 
 interface Props {
   plan?: Plan
@@ -22,6 +29,9 @@ interface Props {
   layer: HeatmapLayer
   playhead: Playhead
   dimmed: boolean
+  drive: Drive | null
+  following: boolean
+  onLookAround: () => void
   onLayerChange: (layer: HeatmapLayer) => void
   onSelect: (id: string) => void
   onFocus: (focus: Focus | null) => void
@@ -29,12 +39,22 @@ interface Props {
 
 export default function TripMap(props: Props) {
   const { plan, selected, focus, layer, playhead, dimmed, onLayerChange, onSelect, onFocus } = props
+  const { drive, following, onLookAround } = props
   const container = useRef<HTMLDivElement>(null)
-  const { map, failed } = useMap(container)
+  const { map, fitControl, failed } = useMap(container)
 
-  useHeatmap(map, plan, layer, playhead)
-  useRouteLayers(map, plan, selected, onSelect, onFocus)
+  const [options, changeOptions] = useMapOptions()
+  // Up close the risk is on the road itself, so the wash around it steps back.
+  useHeatmap(map, plan, layer, playhead, options.heatmap ? (drive ? 0.35 : 1) : 0)
+  useBaseLayers(map, options)
+  useRouteLayers(map, fitControl, plan, selected, onSelect, onFocus)
   useTruck(map, plan, selected, playhead)
+  useDriveMap(map, fitControl, plan, drive, following, playhead, onLookAround)
+
+  useEffect(() => {
+    const visible = options.times && !drive ? 'visible' : 'none'
+    map?.setLayoutProperty('checkpoint-eta', 'visibility', visible)
+  }, [map, options.times, drive])
 
   const focused =
     focus && plan?.routes.find((r) => r.id === focus.routeId)?.checkpoints[focus.checkpoint]
@@ -48,7 +68,8 @@ export default function TripMap(props: Props) {
           The map could not load. Route results in the panel are still correct.
         </p>
       )}
-      {plan && (
+      <MapMenu options={options} onChange={changeOptions} />
+      {plan && options.heatmap && (
         <LayerSwitch
           value={layer}
           thresholds={plan.thresholds}
@@ -106,7 +127,11 @@ function usePopup(
       .addTo(map)
     const closed = () => close.current()
     popup.on('close', closed)
-    if (!map.getBounds().contains([lon, lat])) map.easeTo({ center: [lon, lat] })
+    // Keep the whole card in view, clear of the controls above it.
+    const { x, y } = map.project([lon, lat])
+    const { clientWidth, clientHeight } = map.getContainer()
+    const fits = x > 150 && x < clientWidth - 150 && y > CARD_ROOM && y < clientHeight - 20
+    if (!fits) map.easeTo({ center: [lon, lat], offset: [0, Math.min(90, clientHeight / 5)] })
     return () => {
       popup.off('close', closed)
       popup.remove()

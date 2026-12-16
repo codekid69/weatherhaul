@@ -1,3 +1,5 @@
+import { TriangleAlert } from 'lucide-react'
+
 import type { Level, Route } from '../../api/types'
 import { routeName } from '../../lib/explain'
 import { duration, miles, weekdayClock } from '../../lib/format'
@@ -24,6 +26,9 @@ export function RouteCard({ route, fastest, recommended, selected, onSelect }: P
           <RoadShields roads={route.roads} />
           <span className="visually-hidden">{routeName(route)}</span>
           {recommended && <em>Best</em>}
+          {route.alerts.some((alert) => alert.is_warning) && (
+            <TriangleAlert className="route-warning" aria-label="Official warning on this route" />
+          )}
         </span>
         <span className="route-time">
           {duration(route.seconds)}
@@ -38,6 +43,7 @@ export function RouteCard({ route, fastest, recommended, selected, onSelect }: P
           {route.exposure.average !== null && (
             <small>Average risk {route.exposure.average.toFixed(2)} of 4</small>
           )}
+          <small>{peakGust(route)}</small>
         </span>
       </button>
     </li>
@@ -53,4 +59,9 @@ function describeExposure({ exposure }: Route) {
     .slice(0, 2)
     .map((level) => `${miles(exposure.miles[level])} ${LEVEL_LABEL[level]}`)
     .join(', ')
+}
+
+function peakGust({ checkpoints }: Route) {
+  const gusts = checkpoints.flatMap(({ weather }) => (weather ? [weather.gust] : []))
+  return gusts.length ? `Gusts to ${Math.round(Math.max(...gusts))} mph` : ''
 }

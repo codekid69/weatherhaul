@@ -38,12 +38,19 @@ export function duration(seconds: number) {
   const minutes = Math.round(Math.abs(seconds) / 60)
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
-  if (!hours) return `${rest} min`
-  return rest ? `${hours} h ${rest} min` : `${hours} h`
+  // Non-breaking spaces keep a duration on one line.
+  if (!hours) return `${rest}\u00a0min`
+  return rest ? `${hours}\u00a0h\u00a0${rest}\u00a0min` : `${hours}\u00a0h`
 }
 
 export const miles = (value: number) =>
   `${value > 0 && value < 1 ? '<1' : Math.round(value).toLocaleString('en-US')} mi`
+
+/** Distance to something ahead, as precise as a driver can use: "450 ft", "2.3 mi", "48 mi". */
+export function ahead(value: number) {
+  if (value < 0.2) return `${Math.max(50, Math.round((value * 5280) / 50) * 50)}\u00a0ft`
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)}\u00a0mi`
+}
 
 export const pounds = (value: number) => `${value.toLocaleString('en-US')} lb`
 

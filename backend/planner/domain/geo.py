@@ -108,6 +108,20 @@ def decode_polyline(encoded: str, precision: int = 6) -> list[Point]:
     return out
 
 
+def encode_polyline(points: Sequence[Point], precision: int = 5) -> str:
+    factor, last_lat, last_lon, out = 10**precision, 0, 0, []
+    for lat, lon in points:
+        lat, lon = round(lat * factor), round(lon * factor)
+        for delta in (lat - last_lat, lon - last_lon):
+            value = ~(delta << 1) if delta < 0 else delta << 1
+            while value >= 0x20:
+                out.append(chr((0x20 | (value & 0x1F)) + 63))
+                value >>= 5
+            out.append(chr(value + 63))
+        last_lat, last_lon = lat, lon
+    return "".join(out)
+
+
 class Footprint:
     """The ground a route covers, as ~2 mile cells. Used to tell routes apart."""
 

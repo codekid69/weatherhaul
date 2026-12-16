@@ -23,7 +23,9 @@ Where the brief left a choice open, this is what was chosen and why.
   uses the 15:00 value. Wind is interpolated between hours.
 - The departure field is a clock reading at the origin, whatever zone the browser is in. Arrival times
   are shown in each checkpoint's own zone.
-- ETAs are driving time. Hours-of-service breaks are not modelled, and the app says so.
+- Rest breaks are an option, off by default, so ETAs start out as plain driving time. With them on, one
+  driver stops for 30 minutes after 8 hours of driving and 10 hours after 11 (49 CFR 395.3). Weekly
+  limits depend on hours already worked, which the app does not know. Trips over 11 hours suggest it.
 - Each checkpoint speaks for the road up to halfway to its neighbours. That is how miles per risk
   level are counted.
 
@@ -48,6 +50,23 @@ Cheyenne to Salt Lake City run, strict ordering chose a route 2 hours longer to 
 
 If even the best route has No Travel miles, the app says "Do not depart".
 
+## Official alerts
+
+Sustained wind alone can miss real danger. While this was being built, I-80 west of Cheyenne had a High
+Wind Warning in force, and the brief's table scored it Low. So the app also reads National Weather Service
+watches, warnings and advisories:
+
+- One request returns every road-related alert that touches the routes.
+- An alert counts only if a checkpoint is inside its area while it is in force, at the truck's ETA.
+- Alerts never change a risk level or the ranking, which follow the brief. A warning on the best route does
+  turn the sign from green to yellow.
+- If alerts cannot be checked, the plan still appears and says so.
+
+## A better departure
+
+If the verdict is not "go", the same routes are scored again for each of the next 24 hours, using forecasts
+already downloaded. The first hour with a better verdict is offered on the sign.
+
 ## Three routes, every time
 
 Public routing servers return one to three alternatives depending on the trip. Dallas to Houston
@@ -61,7 +80,8 @@ returns one. When there are fewer than three:
 A route is rejected if it is over 1.4 times the fastest, shares over 85% of its road with a better
 route, or doubles back on itself. If three sensible routes do not exist, the app shows fewer and says so.
 
-Valhalla's truck profile is used where possible, with the loaded weight. Its public server refuses
+Valhalla's truck profile is used where possible, with the loaded weight and a heavy cost on
+border crossings, so Detroit to Buffalo goes through Ohio and not through customs. Its public server refuses
 trips whose stops are over 1,500 km apart in a straight line. A detour that passes the limit is asked for
 as two halves and joined. Trips that start over it use OSRM, with a notice that truck limits are not
 applied. OSRM also takes over if Valhalla is down or finds no road open to trucks. One plan never mixes
@@ -73,7 +93,8 @@ are kept.
 Open-Meteo is the primary source. Its free tier allows 600 calls a minute, 5,000 an hour and 10,000 a
 day. In testing, a few long trips in a row hit the limit, so each location appears to count as a call:
 
-- Checkpoints across all routes share forecast cells, starting at 0.1 degrees (about 7 miles). Cells
+- Checkpoints across all routes share forecast cells, starting at 0.05 degrees (about 3.5 miles, close to
+  the 3 km model behind US forecasts for the first two days). Cells
   grow when a trip needs more than 180, up to 0.5 degrees coast to coast. The results say how far apart
   the forecast points are.
 - Forecasts are cached for 15 minutes in whole days, and plans for 10 minutes at the CDN.
@@ -85,6 +106,8 @@ day. In testing, a few long trips in a row hit the limit, so each location appea
 The API sends the corridor (40 miles either side) as a regular grid with all 49 hours in one response.
 The browser paints it to a canvas, blending between grid points and between hours.
 
+- Checkpoint forecasts are blended in near the road, where they outweigh the coarser grid. The map and the
+  checkpoint table then tell the same story, at no extra requests.
 - Position work is done once. A frame is a single pass over the visible pixels, so dragging runs at
   60 frames a second with no network calls.
 - Canvas rows follow the Mercator projection, so weather stays on the road it belongs to.
@@ -95,7 +118,35 @@ The browser paints it to a canvas, blending between grid points and between hour
 - The playhead lives outside React state, so moving it redraws the slider, heatmap and truck, not the page.
 - Hour 0 is departure, so the slider lines up with the ETAs.
 
+## Driving
+
+- **Position.** GPS fixes are snapped to the route when within 0.1 miles, and eased between fixes. More than
+  0.3 miles away counts as off route. More than 25 miles away, following makes no sense, so the app plays a
+  preview and says why.
+- **Risk at the real pace.** The heatmap already holds 48 hours of forecast for every checkpoint. The browser
+  scores the checkpoints ahead again at the truck's average speed over the last two minutes, so a delay
+  changes the warning at once, without a request.
+- **Rechecks** plan again from the truck's position and heading. The heading matters: without it, a truck on
+  I-25 can be placed on the street that crosses above it. If the same roads are still best the drive carries
+  on with the newer forecast. Otherwise the better route is offered.
+- **Which road.** Near a junction the view closes in, the turn is drawn as an arrow on the road, and the app
+  says when the route goes over a bridge or through a tunnel. Speed limits, bridges, tunnels and grades come
+  from Valhalla, 30 miles at a time.
+- A route with No Travel miles can be previewed but not started.
+
+## The map
+
+It covers only where the app works. The camera stops at the lower 48, everything outside is faded, and the
+basemap's country, sea and foreign city labels are hidden. State borders and interstates are drawn up.
+
+## Motion
+
+Motion shows cause and effect, and nothing moves on its own. The playhead and truck travel to a chosen
+checkpoint on a critically damped spring that a drag can take over at any moment. Buttons respond on press.
+With reduced motion set, changes are immediate.
+
 ## Left out on purpose
 
-Accounts, saved trips, a database, fuel and hours-of-service scheduling. The brief asks for
-correctness and clarity over extra features.
+Live traffic: Esri, TomTom and others need an account, and the free road work feeds differ by state. Faking it
+would be worse than leaving it out. Also accounts, saved trips, a database, fuel stops and spoken directions. The brief asks for correctness and clarity over extra
+features, so anything added had to change what a driver would decide.

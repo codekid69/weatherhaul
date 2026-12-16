@@ -13,6 +13,7 @@ import type { Level, LngLat, Plan, Route } from '../../api/types'
 import { routeName } from '../../lib/explain'
 import { clock, duration } from '../../lib/format'
 import { LEVEL_COLOR, LEVEL_LABEL } from '../../lib/risk'
+import type { FitControl } from './FitControl'
 import { firstLabelId } from './useMap'
 
 const LINES = 'route-lines'
@@ -37,6 +38,7 @@ const whenSelected = (yes: number, no: number): ExpressionSpecification => [
 /** Draws routes, checkpoints, arrival times and route badges, and reports clicks on them. */
 export function useRouteLayers(
   map: MapLibre | null,
+  fitControl: FitControl,
   plan: Plan | undefined,
   selected: Route | undefined,
   onSelect: (id: string) => void,
@@ -54,19 +56,15 @@ export function useRouteLayers(
 
   // Frame the trip once per plan, not when another route is selected.
   useEffect(() => {
-    if (!map || !plan) return
+    if (!map) return
+    if (!plan) return fitControl.setTrip(null)
     const bounds = new LngLatBounds()
     plan.routes.forEach((r) =>
       r.checkpoints.forEach((c) => c.path.forEach((p) => bounds.extend(p))),
     )
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-    map.resize() // the timeline has just taken space from the map
-    const roomy = map.getContainer().clientWidth > 700
-    const padding = roomy
-      ? { top: 56, right: 56, bottom: 48, left: 120 }
-      : { top: 130, right: 48, bottom: 24, left: 48 } // clear of the layer switch on a phone
-    map.fitBounds(bounds, { padding, duration: calm ? 0 : 900 })
-  }, [map, plan])
+    fitControl.setTrip(bounds)
+    fitControl.fit()
+  }, [map, plan, fitControl])
 
   const handlers = useRef({ onSelect, onFocus })
   useEffect(() => void (handlers.current = { onSelect, onFocus }))

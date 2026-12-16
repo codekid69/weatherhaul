@@ -1,10 +1,13 @@
 """Turns a Plan into the JSON the frontend reads. Compact, because the heatmap is large."""
 
-from .domain.geo import Point
+import math
+
+from .domain.alerts import AlertOnRoute
+from .domain.geo import Point, encode_polyline, simplify
 from .domain.ranking import Exposure
 from .domain.risk import RAIN_IN_HR, SNOW_IN_HR, Weather, wind_thresholds_for_load
-from .domain.route import name_routes
-from .service import CheckpointReport, Heatmap, Plan, RouteReport
+from .domain.route import Route, name_routes
+from .service import CheckpointReport, Heatmap, LaterDeparture, Plan, RouteReport
 from .timezones import timezone_at
 
 IDS = "ABC"  # best route first
@@ -20,12 +23,15 @@ def present_plan(plan: Plan) -> dict:
             "destination_timezone": timezone_at(*request.destination),
             "load_lb": request.load_lb,
             "interval_mi": request.interval_mi,
-            "simulated": request.simulate_storm,
+            "simulated": request.is_simulated,
+            "rest_breaks": request.rest_breaks,
+            "alerts_checked": plan.alerts_checked,
             "truck_aware": plan.truck_aware,
             "weather_source": plan.weather_source,
             "forecast_cell_deg": plan.forecast_cell_deg,
         },
         "verdict": plan.verdict,
+        "later_departure": _later(plan.later_departure),
         "compared_with": None if ranking.rival is None else IDS[ranking.order.index(ranking.rival)],
         "decided_by": ranking.decided_by,
         "routes": [
@@ -46,9 +52,41 @@ def _route(route_id: str, report: RouteReport, roads: list[str]) -> dict:
         "id": route_id,
         "roads": roads,
         "miles": round(report.route.miles, 1),
-        "seconds": round(report.route.seconds),
+        "seconds": round(report.exposure.seconds),
+        "driving_seconds": round(report.route.seconds),
+        "alerts": [_alert(met) for met in report.alerts],
         "exposure": _exposure(report.exposure),
         "checkpoints": [_checkpoint(c) for c in report.checkpoints],
+        "line": encode_polyline(simplify(report.route.points, _road_tolerance(report.route))),
+        "directions": [
+            {"mile": round(mile, 2), "turn": step.turn, "text": step.instruction}
+            for mile, step in report.route.directions()
+        ],
+    }
+
+
+def _road_tolerance(route: Route) -> float:
+    """Close enough to draw a ramp as a curve: 15 feet, more on the longest trips."""
+    return max(0.003, route.miles / 200_000)
+
+
+def _alert(met: AlertOnRoute) -> dict:
+    alert = met.alert
+    return {
+        "event": alert.event,
+        "is_warning": alert.is_warning,
+        "first_mile": round(met.first_mile),
+        "last_mile": round(met.last_mile),
+        "until": None if math.isinf(alert.end) else round(alert.end),
+        "url": alert.url,
+    }
+
+
+def _later(later: LaterDeparture | None) -> dict | None:
+    return later and {
+        "departure": round(later.moment),
+        "route": IDS[later.route],
+        "verdict": later.verdict,
     }
 
 
@@ -78,7 +116,6 @@ def _checkpoint(report: CheckpointReport) -> dict:
             "rain": weather.rain_in_hr,
             "snow": weather.snow_in_hr,
         },
-        "path": [_position(p) for p in report.path],
     }
 
 
@@ -91,6 +128,7 @@ def _heatmap(heatmap: Heatmap) -> dict:
         "rows": grid.rows,
         "columns": grid.columns,
         "nodes": [row * grid.columns + column for row, column in grid.nodes],
+        "road_points": [_position(p) for p in heatmap.road_points],
         "start": heatmap.start,
         "hours": heatmap.hours,
         "wind": _layer(heatmap.weather, lambda w: w.wind_mph),

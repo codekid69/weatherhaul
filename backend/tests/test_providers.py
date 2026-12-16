@@ -5,7 +5,7 @@ import pytest
 from planner.domain.risk import Weather
 from planner.domain.route import Route, Step
 from planner.errors import ProviderBusyError, ProviderError
-from planner.providers import http, routing, weather
+from planner.providers import alerts, http, road_ahead, routing, weather
 from planner.providers.routing import pick_distinct, road_numbers
 from planner.providers.weather import Forecast, LiveWeather, SimulatedStorm, cells_for, snap_to_cell
 from planner.providers.weather.forecast import HOUR
@@ -185,3 +185,92 @@ def test_an_unreadable_answer_is_a_provider_failure(monkeypatch):
     monkeypatch.setattr(http, "request", lambda *_, **__: Page())
     with pytest.raises(ProviderError):
         http.request_json("weather", "GET", "https://example.com")
+
+
+class TestAlertFeed:
+    @staticmethod
+    def feature():
+        attributes = {
+            "prod_type": "Wind Advisory",
+            "sig": "Y",
+            "onset": "2026-12-16T03:00:00-07:00",
+            "ends": " ",
+            "expiration": "2026-12-16T17:00:00-07:00",
+            "url": "https://example.com",
+        }
+        ring = [[-105, 41], [-104, 41], [-104, 42], [-105, 41]]
+        return {"attributes": attributes, "geometry": {"rings": [ring]}}
+
+    @pytest.fixture(autouse=True)
+    def answers(self, monkeypatch):
+        """Queue of feature counts the service will answer with."""
+        counts = []
+        monkeypatch.setattr(alerts, "_saved", None)
+        monkeypatch.setattr(alerts.time, "sleep", lambda _: None)
+        monkeypatch.setattr(
+            alerts,
+            "request_json",
+            lambda *_, **__: (200, {"features": [self.feature()] * counts.pop(0)}),
+        )
+        return counts
+
+    def test_a_blank_answer_is_retried(self, answers):
+        answers += [0, 40]
+        assert len(alerts.current()) == 40
+
+    def test_a_feed_that_stays_blank_is_a_failure_and_not_good_weather(self, answers):
+        answers += [0, 0]
+        with pytest.raises(ProviderError):
+            alerts.current()
+
+    def test_a_blank_answer_keeps_the_last_good_alerts(self, answers, monkeypatch):
+        answers += [40]
+        alerts.current()
+        monkeypatch.setattr(alerts, "REFRESH_SECONDS", 0)
+        answers += [0, 0]
+        assert len(alerts.current()) == 40
+
+    def test_a_missing_end_falls_back_to_the_expiry(self, answers):
+        answers += [40]
+        assert alerts.current()[0].end - alerts.current()[0].start == 14 * HOUR
+
+
+@pytest.mark.parametrize(
+    ("step", "expected"),
+    [
+        ({"type": "depart"}, ("depart", "Start on Main St")),
+        ({"type": "turn", "modifier": "sharp left"}, ("left", "Turn left onto Main St")),
+        ({"type": "turn", "modifier": "slight right"}, ("slight-right", "Bear right onto Main St")),
+        ({"type": "fork", "modifier": "slight left"}, ("slight-left", "Keep left onto Main St")),
+        ({"type": "new name", "modifier": "straight"}, ("straight", "Continue onto Main St")),
+        ({"type": "arrive"}, ("arrive", "You have arrived")),
+    ],
+)
+def test_second_engine_directions_are_written_out(step, expected):
+    assert routing._osrm_direction({"maneuver": step, "name": "Main St"}) == expected
+
+
+def test_road_ahead_joins_equal_stretches_and_keeps_only_steep_grades():
+    plain = {"length": 1.0, "speed_limit": 65, "max_upward_grade": 2, "max_downward_grade": -3}
+    stretches = road_ahead.join(
+        [plain, plain, plain | {"bridge": True}, plain | {"max_downward_grade": -7}]
+    )
+    assert [(s.start_mile, s.end_mile, s.level, s.grade) for s in stretches] == [
+        (0, 2, "ground", 0),
+        (2, 3, "bridge", 0),
+        (3, 4, "ground", -7),
+    ]
+
+
+def test_a_moving_truck_stays_on_its_own_road(monkeypatch):
+    sent = []
+
+    def record(*_, json, **__):
+        sent.append(json["locations"])
+        return 400, {}
+
+    monkeypatch.setattr(routing, "request_json", record)
+    routing.Valhalla(30, heading=180).routes([(39, -104), (38, -104)])
+    assert sent[0][0]["heading"] == 180
+    assert "heading" not in sent[0][1]
+    assert routing.Osrm(heading=180)._bearings(3) == {"bearings": "180,45;;"}

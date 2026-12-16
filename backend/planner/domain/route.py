@@ -14,6 +14,14 @@ class Step:
     miles: float
     seconds: float
     roads: tuple[str, ...] = ()
+    turn: str = "straight"  # what the driver does at its start, see TURNS
+    instruction: str = ""
+
+
+TURNS = (
+    "depart", "straight", "left", "right", "slight-left", "slight-right", "u-turn", "merge",
+    "roundabout", "arrive",
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -51,6 +59,11 @@ class Route:
     def seconds_at(self, mile: float) -> float:
         """Driving time to a mile mark. Uses each step's own speed, not a trip average."""
         return interpolate(mile, *self._clock)
+
+    def directions(self) -> list[tuple[float, Step]]:
+        """Each step with the mile it starts at."""
+        miles, _ = self._clock
+        return [(mile, step) for mile, step in zip(miles, self.steps) if step.instruction]
 
     @cached_property
     def miles_by_road(self) -> dict[str, float]:

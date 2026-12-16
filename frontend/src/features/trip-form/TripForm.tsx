@@ -1,11 +1,12 @@
+import { ArrowUpDown, CircleDot, MapPin, Waypoints } from 'lucide-react'
 import './trip-form.css'
 
 import { type FormEvent, useState } from 'react'
 
 import type { FieldErrors, TripField } from '../../api/client'
-import type { Place, Trip } from '../../api/types'
+import type { Example, Place, Trip } from '../../api/types'
 import { inputTime, zoneName } from '../../lib/format'
-import { EXAMPLES, type Example } from './examples'
+import { Examples } from './Examples'
 import { PlacePicker } from './PlacePicker'
 
 const INTERVALS = [10, 25, 50]
@@ -22,24 +23,33 @@ interface Props {
 
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
-/** The next full hour, as read on a clock at the origin. */
+const QUICK_DEPARTURES = [
+  { label: 'Tomorrow 6 AM', daysAhead: 1, time: '06:00' },
+  { label: 'Tomorrow 6 PM', daysAhead: 1, time: '18:00' },
+]
+
+const dateIn = (days: number, timeZone: string) =>
+  inputTime(new Date(Date.now() + days * 24 * HOUR), timeZone).slice(0, 10)
+
+/** The next full hour on a clock at the origin. Some zones are off by half an hour. */
 const nextHour = (timeZone: string) =>
-  inputTime(new Date(Math.ceil(Date.now() / HOUR) * HOUR), timeZone)
+  `${inputTime(new Date(Date.now() + HOUR), timeZone).slice(0, 13)}:00`
 
 export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }: Props) {
   const [origin, setOrigin] = useState<Place | null>(initial?.origin ?? null)
   const [destination, setDestination] = useState<Place | null>(initial?.destination ?? null)
   const [departure, setDeparture] = useState(initial?.departure ?? nextHour(localZone))
   const [departureEdited, setDepartureEdited] = useState(Boolean(initial))
-  const [load, setLoad] = useState(initial ? String(initial.loadLb) : '38000')
+  const [load, setLoad] = useState((initial?.loadLb ?? 38_000).toLocaleString('en-US'))
   const [intervalMi, setIntervalMi] = useState(initial?.intervalMi ?? 25)
-  const [storm, setStorm] = useState(initial?.storm ?? false)
+  const [storm, setStorm] = useState(Boolean(initial?.storm))
+  const [restBreaks, setRestBreaks] = useState(initial?.restBreaks ?? false)
   const [openedAt] = useState(() => new Date())
   const [missing, setMissing] = useState<FieldErrors>({})
   const errors = { ...fieldErrors, ...missing }
 
   const zone = origin?.timezone ?? localZone
-  const loadLb = Number(load)
+  const loadLb = Number(load.replaceAll(',', ''))
 
   function chooseOrigin(place: Place | null) {
     setOrigin(place)
@@ -58,13 +68,20 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
     setMissing(found)
     const first = Object.keys(found)[0] as TripField | undefined
     if (first) return document.getElementById(first)?.focus()
-    onSubmit({ origin: origin!, destination: destination!, departure, loadLb, intervalMi, storm })
+    onSubmit({
+      origin: origin!,
+      destination: destination!,
+      departure,
+      loadLb,
+      intervalMi,
+      storm,
+      restBreaks,
+    })
   }
 
-  function runExample(example: Example) {
-    const { origin, destination, loadLb, storm = false } = example
+  function runExample({ origin, destination }: Example) {
     const departure = nextHour(origin.timezone)
-    onSubmit({ origin, destination, departure, loadLb, intervalMi, storm })
+    onSubmit({ origin, destination, departure, loadLb, intervalMi, storm, restBreaks })
   }
 
   return (
@@ -73,6 +90,7 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
         <PlacePicker
           id="origin"
           label="From"
+          icon={<CircleDot />}
           value={origin}
           error={errors.origin}
           onChange={chooseOrigin}
@@ -86,13 +104,12 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
             setDestination(origin)
           }}
         >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M6 3v13M6 16l-3-3M6 16l3-3M14 17V4M14 4l-3 3M14 4l3 3" />
-          </svg>
+          <ArrowUpDown aria-hidden="true" />
         </button>
         <PlacePicker
           id="destination"
           label="To"
+          icon={<MapPin />}
           value={destination}
           error={errors.destination}
           onChange={(place) => {
@@ -123,6 +140,29 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
             setDepartureEdited(true)
           }}
         />
+        <div className="quick-picks">
+          <button
+            type="button"
+            onClick={() => {
+              setDeparture(nextHour(zone))
+              setDepartureEdited(false)
+            }}
+          >
+            Next hour
+          </button>
+          {QUICK_DEPARTURES.map(({ label, daysAhead, time }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                setDeparture(`${dateIn(daysAhead, zone)}T${time}`)
+                setDepartureEdited(true)
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <FieldNote id="departure-note" error={errors.departure} />
       </div>
 
@@ -133,10 +173,13 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
             id="load_lb"
             inputMode="numeric"
             value={load}
+            onFocus={(event) => event.target.select()}
+            // Commas are added on the way out. Changing the text mid-edit would move the cursor.
+            onBlur={() => load && setLoad(loadLb.toLocaleString('en-US'))}
             autoComplete="off"
             aria-invalid={Boolean(errors.load_lb)}
             aria-describedby="load-note"
-            onChange={(event) => setLoad(event.target.value.replace(/[^\d]/g, ''))}
+            onChange={(event) => setLoad(event.target.value.replace(/[^\d,]/g, ''))}
           />
           <span>lb</span>
         </div>
@@ -145,30 +188,47 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
 
       <fieldset className="field segmented">
         <legend>Check the weather every</legend>
-        {INTERVALS.map((value) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="interval"
-              checked={intervalMi === value}
-              onChange={() => setIntervalMi(value)}
-            />
-            <span>{value} mi</span>
-          </label>
-        ))}
+        <div className="segments">
+          {INTERVALS.map((value) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="interval"
+                checked={intervalMi === value}
+                onChange={() => setIntervalMi(value)}
+              />
+              <span>{value} mi</span>
+            </label>
+          ))}
+        </div>
       </fieldset>
 
-      <label className="check">
-        <input type="checkbox" checked={storm} onChange={(e) => setStorm(e.target.checked)} />
-        <span>
-          Simulate a storm
-          <small>Swaps the live forecast for a made-up one, to see the rules at work.</small>
-        </span>
-      </label>
+      <details className="more" open={Boolean(initial?.restBreaks || initial?.storm)}>
+        <summary>More options</summary>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={restBreaks}
+            onChange={(e) => setRestBreaks(e.target.checked)}
+          />
+          <span>
+            Add rest breaks
+            <small>One driver: 30 minutes after 8 hours driving, 10 hours off after 11.</small>
+          </span>
+        </label>
+
+        <label className="check">
+          <input type="checkbox" checked={storm} onChange={(e) => setStorm(e.target.checked)} />
+          <span>
+            Simulate a storm
+            <small>Swaps the live forecast for a made-up one, to see the rules at work.</small>
+          </span>
+        </label>
+      </details>
 
       <div className="form-actions">
         <button type="submit" className="button-main" disabled={busy}>
-          Compare routes
+          <Waypoints aria-hidden="true" /> Compare routes
         </button>
         {onCancel && (
           <button type="button" className="button-quiet" onClick={onCancel}>
@@ -177,17 +237,7 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
         )}
       </div>
 
-      {!initial && (
-        <div className="examples">
-          <p>Or try one of these</p>
-          {EXAMPLES.map((example) => (
-            <button key={example.label} type="button" onClick={() => runExample(example)}>
-              {example.label}
-              <small>{example.note}</small>
-            </button>
-          ))}
-        </div>
-      )}
+      {!initial && <Examples onChoose={runExample} />}
     </form>
   )
 }

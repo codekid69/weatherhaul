@@ -6,7 +6,6 @@ from .http import request_json
 
 PHOTON_URL = "https://photon.komoot.io/api/"
 LOWER_48_BBOX = "-125,24.3,-66.8,49.5"
-COUNTRIES = {"US", "CA", "MX"}
 
 
 @lru_cache(maxsize=2048)
@@ -20,7 +19,7 @@ def search(query: str, limit: int = 6) -> tuple[dict, ...]:
     places: dict[str, dict] = {}
     for feature in body["features"]:
         info = feature["properties"]
-        if info.get("countrycode") not in COUNTRIES:
+        if info.get("countrycode") != "US":
             continue
         name, detail = _describe(info)
         lon, lat = feature["geometry"]["coordinates"]
@@ -34,6 +33,6 @@ def search(query: str, limit: int = 6) -> tuple[dict, ...]:
 def _describe(info: dict) -> tuple[str, str]:
     street = " ".join(filter(None, (info.get("housenumber"), info.get("street"))))
     name = info.get("name") or street or info.get("city") or "Unnamed place"
-    area = [info.get("city"), info.get("state"), info.get("countrycode")]
+    area = [info.get("city"), info.get("state")]
     parts = [street if street != name else None, *(part for part in area if part != name)]
     return name, ", ".join(filter(None, parts))
