@@ -183,6 +183,8 @@ test('a preview drives the route with directions, limits and the weather ahead',
   await expect(page.locator('.drive-sign')).toContainText(/\d\s(ft|mi)/)
   await expect(page.locator('.drive-weather')).toContainText(/(High|Severe|No Travel|Moderate)/)
   await expect(page.locator('.speed-limit')).toBeVisible()
+  await page.getByRole('button', { name: 'Switch to the 3D map' }).click()
+  await expect(page.getByRole('button', { name: 'Switch to the flat map' })).toBeVisible()
   await page.getByRole('button', { name: 'End' }).click()
   await expect(sign(page)).toBeVisible()
 })
@@ -219,4 +221,30 @@ test('satellite and live radar can be switched on', async ({ page }) => {
   const radar = page.waitForResponse((response) => response.url().includes('nexrad'))
   await page.getByRole('switch', { name: /Live radar/ }).check()
   expect((await radar).ok()).toBe(true)
+})
+
+test('a planned trip opens and drives with no connection', async ({ page, context }) => {
+  await page.goto('/')
+  const isBuilt = await page.evaluate(async () =>
+    (await fetch('/sw.js')).headers.get('content-type'),
+  )
+  test.skip(!isBuilt?.includes('javascript'), 'the service worker is part of the built app')
+  await page.waitForFunction(() => navigator.serviceWorker.controller)
+  await runStorm(page)
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(sign(page)).toBeVisible()
+  await expect(page.getByText('No connection.').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Preview drive' }).click()
+  await expect(page.locator('.drive-sign')).toContainText(/\d\s(ft|mi)/)
+})
+
+test('an official alert links to a page people can read', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.examples button').first().click()
+  await expect(sign(page)).toBeVisible()
+  const alerts = page.locator('.alerts a')
+  test.skip((await alerts.count()) === 0, 'no alerts on this trip today')
+  await expect(alerts.first()).toHaveAttribute('href', /^https:\/\/forecast\.weather\.gov\//)
 })

@@ -344,6 +344,11 @@
   color: var(--sign-red);
 }
 
+.alerts a .lucide {
+  width: 0.9em;
+  height: 0.9em;
+}
+
 .sign-action .lucide {
   margin-right: 4px;
 }

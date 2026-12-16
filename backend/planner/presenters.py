@@ -10,6 +10,9 @@ from .domain.route import Route, name_routes
 from .service import CheckpointReport, Heatmap, LaterDeparture, Plan, RouteReport
 from .timezones import timezone_at
 
+# The official forecast for a spot, with its warnings in plain words.
+FORECAST_PAGE = "https://forecast.weather.gov/MapClick.php?lat={:.4f}&lon={:.4f}"
+
 IDS = "ABC"  # best route first
 
 
@@ -78,7 +81,7 @@ def _alert(met: AlertOnRoute) -> dict:
         "first_mile": round(met.first_mile),
         "last_mile": round(met.last_mile),
         "until": None if math.isinf(alert.end) else round(alert.end),
-        "url": alert.url,
+        "url": FORECAST_PAGE.format(*met.point),
     }
 
 

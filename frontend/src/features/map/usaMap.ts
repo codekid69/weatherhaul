@@ -3,7 +3,7 @@ import type { Map as MapLibre, StyleSpecification } from 'maplibre-gl'
 import usa from './lower48.json'
 
 const LOWER_48: [number, number, number, number] = [-125, 24.5, -66.5, 49.5]
-const OUTSIDE = '#dde3e9'
+const OUTSIDE = '#d3e4ee'
 const WORLD = [
   [-180, -85],
   [180, -85],
@@ -12,17 +12,37 @@ const WORLD = [
   [-180, -85],
 ]
 
+/**
+ * Land, water and roads as people know them from other maps. Yellow, orange and red are left out:
+ * on this map they always mean weather.
+ */
+const COLORS: Record<string, [property: string, value: string | number]> = {
+  background: ['background-color', '#f4f4f0'],
+  water: ['fill-color', '#9fd3ea'],
+  park: ['fill-color', '#c4e6c3'],
+  landcover_wood: ['fill-color', '#d3ebd2'],
+  landuse_residential: ['fill-color', '#ebebe8'],
+  waterway: ['line-color', '#9fd3ea'],
+  building: ['fill-color', '#e3e4e6'],
+  highway_motorway_subtle: ['line-color', '#8fa6c4'],
+  highway_motorway_inner: ['line-color', '#a6bad6'],
+  highway_motorway_bridge_inner: ['line-color', '#a6bad6'],
+  tunnel_motorway_inner: ['line-color', '#c5d0e0'],
+  highway_motorway_casing: ['line-color', '#7089ac'],
+  highway_motorway_bridge_casing: ['line-color', '#5a7396'],
+  highway_major_subtle: ['line-color', '#cfd6df'],
+  highway_major_casing: ['line-color', '#c3ccd8'],
+  highway_minor: ['line-color', '#ffffff'],
+}
+
 /** Turns a world basemap into a map of the lower 48: roads and states up, everything else away. */
 export function styleForTrucking(map: MapLibre) {
   const { layers } = map.getStyle() as StyleSpecification
   const firstLabel = layers.find((layer) => layer.type === 'symbol')?.id
 
   for (const { id, type } of layers) {
-    if (id.startsWith('highway_motorway')) {
-      const isCasing = id.endsWith('casing')
-      if (!isCasing && !id.endsWith('subtle')) continue
-      map.setPaintProperty(id, 'line-color', isCasing ? '#93a7bf' : '#a9bacd')
-    }
+    const color = COLORS[id]
+    if (color) map.setPaintProperty(id, color[0] as never, color[1] as never)
     // Ours are drawn below: these start too late and stop at the coast.
     const isHidden = /^(boundary_|label_country|water_name)/.test(id)
     if (isHidden) map.setLayoutProperty(id, 'visibility', 'none')
@@ -64,7 +84,7 @@ export function styleForTrucking(map: MapLibre) {
       type: 'fill',
       source: 'usa',
       filter: ['==', ['get', 'kind'], 'outside'],
-      paint: { 'fill-color': OUTSIDE, 'fill-opacity': 0.93 },
+      paint: { 'fill-color': OUTSIDE, 'fill-opacity': 0.88 },
     },
     firstLabel,
   )
@@ -74,7 +94,7 @@ export function styleForTrucking(map: MapLibre) {
       type: 'line',
       source: 'usa',
       filter: ['==', ['get', 'kind'], 'states'],
-      paint: { 'line-color': '#c3ccd5', 'line-width': 1 },
+      paint: { 'line-color': '#a9b4c0', 'line-width': 1, 'line-dasharray': [4, 2] },
     },
     firstLabel,
   )
@@ -84,7 +104,7 @@ export function styleForTrucking(map: MapLibre) {
       type: 'line',
       source: 'usa',
       filter: ['==', ['get', 'kind'], 'border'],
-      paint: { 'line-color': '#a3afbc', 'line-width': 1 },
+      paint: { 'line-color': '#8494a6', 'line-width': 1.2 },
     },
     firstLabel,
   )

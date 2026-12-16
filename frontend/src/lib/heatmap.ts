@@ -1,11 +1,12 @@
 import type { Cause, Heatmap, LngLat, Route, Thresholds } from '../api/types'
+import { isLight } from './device'
 import { LEVEL_COLOR, LEVELS, severity } from './risk'
 
 export type HeatmapLayer = 'risk' | Cause
 
 const CAUSES: Cause[] = ['wind', 'rain', 'snow']
 // Longest side of the canvas. The GPU smooths the rest, and a phone shows it smaller anyway.
-const MAX_PIXELS = innerWidth <= 860 ? 260 : 400
+const MAX_PIXELS = isLight ? 180 : innerWidth <= 860 ? 260 : 400
 const NEIGHBOURS = 12 // forecasts blended into each pixel: 9 from the grid, 3 from the road
 const ROAD_REACH_MILES = 14 // how far a checkpoint's own forecast outweighs the grid
 const CORRIDOR_MILES = 40 // matches CORRIDOR_MI in the API

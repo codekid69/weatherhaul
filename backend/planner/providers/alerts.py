@@ -66,7 +66,7 @@ def _download() -> list[Alert]:
                 "spatialRel": "esriSpatialRelIntersects",
                 "inSR": 4326,
                 "outSR": 4326,
-                "outFields": "prod_type,sig,onset,ends,expiration,url",
+                "outFields": "prod_type,sig,onset,ends,expiration",
                 "returnGeometry": "true",
                 "maxAllowableOffset": 0.02,
                 "geometryPrecision": 3,
@@ -87,7 +87,6 @@ def _parse(feature: dict) -> Alert:
         is_warning=info["sig"] == "W",
         start=_unix(info["onset"]) or -math.inf,
         end=_unix(info["ends"]) or _unix(info["expiration"]) or math.inf,
-        url=info["url"] or "https://www.weather.gov/",
         rings=[[(lat, lon) for lon, lat in ring] for ring in feature["geometry"]["rings"]],
     )
 

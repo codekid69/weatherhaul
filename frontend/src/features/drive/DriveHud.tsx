@@ -26,6 +26,7 @@ import {
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import type { Cause, Plan, Route, Turn } from '../../api/types'
+import { useOnline } from '../../lib/device'
 import type { Drive } from '../../lib/drive'
 import { routeName } from '../../lib/explain'
 import { ahead, clock, duration } from '../../lib/format'
@@ -60,6 +61,8 @@ interface Props {
   /** A better route found since the truck left, and why it is better. */
   offer: { route: Route; why: string } | null
   recheck: { busy: boolean; at: number | null }
+  tilted: boolean
+  onTilt: (tilted: boolean) => void
   onRecenter: () => void
   onRecheck: () => void
   onSwitch: () => void
@@ -68,10 +71,11 @@ interface Props {
 
 export function DriveHud(props: Props) {
   const { drive, plan, reason, following, offer, recheck } = props
-  const { onRecenter, onRecheck, onSwitch, onEnd } = props
+  const { tilted, onTilt, onRecenter, onRecheck, onSwitch, onEnd } = props
   const { mile, offMiles, speed, pace } = useDriveState(drive)
   const { route, source } = drive
   const isPreview = source === 'preview'
+  const isOnline = useOnline()
   useWakeLock()
 
   const nextIndex = route.directions.findIndex((direction) => direction.mile > mile + 0.01)
@@ -117,6 +121,12 @@ export function DriveHud(props: Props) {
           </div>
         </div>
         {!isOff && !arrived && <RoadNotice upcoming={upcoming} />}
+        {!isOnline && (
+          <p className="drive-banner">
+            <strong>No connection.</strong> Directions and the forecast are saved and still guide
+            you.
+          </p>
+        )}
         {offer && (
           <div className="drive-banner" role="alert">
             <p>
@@ -139,6 +149,14 @@ export function DriveHud(props: Props) {
           </p>
         )}
       </div>
+
+      <button
+        className="drive-tilt"
+        aria-label={tilted ? 'Switch to the flat map' : 'Switch to the 3D map'}
+        onClick={() => onTilt(!tilted)}
+      >
+        {tilted ? '2D' : '3D'}
+      </button>
 
       <div className="drive-side">
         {!following && (
@@ -216,7 +234,7 @@ function RoadNotice({ upcoming: { notice } }: { upcoming: Upcoming }) {
   const text = {
     bridge: `Your road goes over a bridge ${distance}`,
     tunnel: `Your road goes through a tunnel ${distance}`,
-    grade: `${Math.abs(notice.grade)}% ${notice.grade < 0 ? 'downhill, use a low gear' : 'uphill'} ${distance}`,
+    grade: `Steep ${notice.grade < 0 ? 'downhill' : 'uphill'}, up to ${Math.abs(notice.grade)}%, ${distance}`,
   }[notice.kind]
   return <p className="drive-notice">{text}</p>
 }

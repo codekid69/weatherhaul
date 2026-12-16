@@ -2,7 +2,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  background: #dde3e9;
+  background: #d3e4ee;
 }
 
 .map,
@@ -15,7 +15,7 @@
 .map-loading {
   position: static;
   flex: 1;
-  background: #dde3e9;
+  background: #d3e4ee;
 }
 
 .map-shell[data-dimmed] .map {

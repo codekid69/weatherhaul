@@ -1,5 +1,5 @@
 import { Layers, Map as MapIcon, Mountain, Satellite, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
 import type { MapOptions } from '../../lib/map-options'
 
@@ -17,12 +17,13 @@ const OVERLAYS = [
 
 interface Props {
   options: MapOptions
+  open: boolean
+  onOpen: (open: boolean) => void
   onChange: (next: Partial<MapOptions>) => void
 }
 
 /** Everything the map can show, off to one side so the map itself stays clear. */
-export function MapMenu({ options, onChange }: Props) {
-  const [open, setOpen] = useState(false)
+export function MapMenu({ options, open, onOpen, onChange }: Props) {
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export function MapMenu({ options, onChange }: Props) {
           ? event.key === 'Escape'
           : !root.current?.contains(event.target as Node)
       )
-        setOpen(false)
+        onOpen(false)
     }
     document.addEventListener('pointerdown', dismiss)
     document.addEventListener('keydown', dismiss)
@@ -41,7 +42,7 @@ export function MapMenu({ options, onChange }: Props) {
       document.removeEventListener('pointerdown', dismiss)
       document.removeEventListener('keydown', dismiss)
     }
-  }, [open])
+  }, [open, onOpen])
 
   return (
     <div className="map-menu" ref={root}>
@@ -50,7 +51,7 @@ export function MapMenu({ options, onChange }: Props) {
         aria-expanded={open}
         aria-label="Map layers"
         title="Map layers"
-        onClick={() => setOpen(!open)}
+        onClick={() => onOpen(!open)}
       >
         {open ? <X aria-hidden="true" /> : <Layers aria-hidden="true" />}
       </button>

@@ -14,7 +14,6 @@ class Alert:
     is_warning: bool  # warnings are the most serious kind, above watches and advisories
     start: float
     end: float
-    url: str
     rings: list[list[Point]] = field(repr=False)
 
     def covers(self, point: Point, moment: float) -> bool:
@@ -38,6 +37,7 @@ class AlertOnRoute:
     alert: Alert
     first_mile: float
     last_mile: float
+    point: Point  # somewhere on the route inside it, for looking it up
 
 
 def near(alerts: Iterable[Alert], points: list[Point]) -> list[Alert]:
@@ -58,11 +58,12 @@ def alerts_met(
         if not inside:
             continue
         first, last = inside[0].start_mile, inside[-1].end_mile
+        point = inside[len(inside) // 2].point
         known = met.get(alert.event)
         if known:
             first, last = min(first, known.first_mile), max(last, known.last_mile)
             alert = max(known.alert, alert, key=lambda a: a.end)
-        met[alert.event] = AlertOnRoute(alert, first, last)
+        met[alert.event] = AlertOnRoute(alert, first, last, point)
     return sorted(met.values(), key=lambda a: (not a.alert.is_warning, a.first_mile))
 
 

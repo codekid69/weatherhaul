@@ -196,7 +196,6 @@ class TestAlertFeed:
             "onset": "2026-12-16T03:00:00-07:00",
             "ends": " ",
             "expiration": "2026-12-16T17:00:00-07:00",
-            "url": "https://example.com",
         }
         ring = [[-105, 41], [-104, 41], [-104, 42], [-105, 41]]
         return {"attributes": attributes, "geometry": {"rings": [ring]}}

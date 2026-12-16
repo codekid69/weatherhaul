@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react'
+import { ExternalLink, TriangleAlert } from 'lucide-react'
 
 import type { Alert, Plan, Route } from '../../api/types'
 import { weekdayClock } from '../../lib/format'
@@ -30,7 +30,7 @@ export function Alerts({ route, trip }: Props) {
           <li key={alert.event} data-warning={alert.is_warning || undefined}>
             <TriangleAlert aria-hidden="true" />
             <a href={alert.url} target="_blank" rel="noreferrer">
-              {alert.event}
+              {alert.event} <ExternalLink aria-label="opens weather.gov" />
             </a>
             <span>
               {stretch(alert)}

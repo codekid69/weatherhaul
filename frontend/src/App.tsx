@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ApiError, fetchPlan } from './api/client'
@@ -10,9 +11,11 @@ import { Timeline } from './features/timeline/Timeline'
 import { TripForm } from './features/trip-form/TripForm'
 import { TripSummary } from './features/trip-form/TripSummary'
 import type { HeatmapLayer } from './lib/heatmap'
+import { useOnline } from './lib/device'
 import { Drive, type DriveSource, findMe, NEAR_ROUTE_MILES, sameRoads } from './lib/drive'
 import { explainChoice } from './lib/explain'
 import { inputTime, miles } from './lib/format'
+import { useMapOptions } from './lib/map-options'
 import { Playhead } from './lib/playhead'
 import { locate } from './lib/road'
 import { smoothly } from './lib/smoothly'
@@ -39,6 +42,8 @@ export function App() {
   const [layer, setLayer] = useState<HeatmapLayer>('risk')
   const [playhead] = useState(() => new Playhead())
   const isPhone = usePhone()
+  const isOnline = useOnline()
+  const [mapOptions, changeMapOptions] = useMapOptions()
   const [drive, setDrive] = useState<Drive | null>(null)
   const [following, setFollowing] = useState(true)
   const [locating, setLocating] = useState(false)
@@ -211,6 +216,12 @@ export function App() {
           <Brand />
           {!plan && <p>Truck routes ranked by the weather you will meet</p>}
         </header>
+        {!isOnline && (
+          <p className="notice" role="status">
+            <WifiOff aria-hidden="true" /> No connection. Saved trips still open, with the forecast
+            as it was.
+          </p>
+        )}
         {showForm ? (
           <TripForm
             initial={trip}
@@ -276,6 +287,8 @@ export function App() {
               drive={drive}
               following={following}
               onLookAround={() => setFollowing(false)}
+              options={mapOptions}
+              changeOptions={changeMapOptions}
               onLayerChange={setLayer}
               onSelect={selectRoute}
               onFocus={focusCheckpoint}
@@ -293,6 +306,8 @@ export function App() {
               recheck={recheck}
               onRecheck={() => void recheckDrive()}
               onSwitch={switchToOffer}
+              tilted={mapOptions.tilted}
+              onTilt={(tilted) => changeMapOptions({ tilted })}
               onEnd={endDrive}
             />
           )}

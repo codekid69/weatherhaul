@@ -41,7 +41,7 @@ Each of these changes what a driver would decide.
 - **Official alerts.** National Weather Service warnings, matched to where and when the truck passes. They
   sit beside the score and never change it.
 - **A better departure.** When the forecast is bad, the first hour in the next day that improves it.
-- **Driving mode.** Follows the truck by GPS on a tilted 3D map, with turn-by-turn directions, an arrow on
+- **Driving mode.** Follows the truck by GPS on a flat or 3D map, with turn-by-turn directions, an arrow on
   the junction, speed limits, and notice of bridges, tunnels and steep grades. Away from the route it plays
   a labelled preview of the same drive.
 - **Weather at your speed.** On the road, risk ahead is worked out again from the truck's real pace: "Severe
@@ -49,6 +49,9 @@ Each of these changes what a driver would decide.
 - **Live rechecks.** Every ten minutes, or on request, it plans again from the truck's position. A better
   route is offered and never taken without asking.
 - **Map layers.** Satellite, terrain and live radar, off until wanted.
+- **No signal needed.** The app, the planned trip, its directions and forecast open without a connection.
+  "Save for no signal" also stores the map along the route, about 10 MB for 550 miles.
+- **Light mode.** On a weak phone or a slow connection the map draws less and downloads less, by itself.
 - **Rest breaks**, as an option, so long trips show legal arrival times.
 - **Open in Google Maps**, holding to the same route.
 

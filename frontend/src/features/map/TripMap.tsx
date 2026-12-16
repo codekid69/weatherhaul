@@ -1,13 +1,13 @@
 import './map.css'
 
 import { type Map as MapLibre, Marker, Popup } from 'maplibre-gl'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { Focus } from '../../App'
 import type { Plan, Route } from '../../api/types'
 import type { Drive } from '../../lib/drive'
 import type { HeatmapLayer } from '../../lib/heatmap'
-import { useMapOptions } from '../../lib/map-options'
+import type { MapOptions } from '../../lib/map-options'
 import type { Playhead } from '../../lib/playhead'
 import { buildTrack, positionAt } from '../../lib/track'
 import { useDriveMap } from '../drive/useDriveMap'
@@ -32,6 +32,8 @@ interface Props {
   drive: Drive | null
   following: boolean
   onLookAround: () => void
+  options: MapOptions
+  changeOptions: (next: Partial<MapOptions>) => void
   onLayerChange: (layer: HeatmapLayer) => void
   onSelect: (id: string) => void
   onFocus: (focus: Focus | null) => void
@@ -39,17 +41,17 @@ interface Props {
 
 export default function TripMap(props: Props) {
   const { plan, selected, focus, layer, playhead, dimmed, onLayerChange, onSelect, onFocus } = props
-  const { drive, following, onLookAround } = props
+  const { drive, following, onLookAround, options, changeOptions } = props
   const container = useRef<HTMLDivElement>(null)
   const { map, fitControl, failed } = useMap(container)
 
-  const [options, changeOptions] = useMapOptions()
   // Up close the risk is on the road itself, so the wash around it steps back.
   useHeatmap(map, plan, layer, playhead, options.heatmap ? (drive ? 0.35 : 1) : 0)
-  useBaseLayers(map, options)
+  const [menuOpen, setMenuOpen] = useState(false)
+  useBaseLayers(map, options, menuOpen)
   useRouteLayers(map, fitControl, plan, selected, onSelect, onFocus)
   useTruck(map, plan, selected, playhead)
-  useDriveMap(map, fitControl, plan, drive, following, playhead, onLookAround)
+  useDriveMap(map, fitControl, plan, drive, following, options.tilted, playhead, onLookAround)
 
   useEffect(() => {
     const visible = options.times && !drive ? 'visible' : 'none'
@@ -68,7 +70,7 @@ export default function TripMap(props: Props) {
           The map could not load. Route results in the panel are still correct.
         </p>
       )}
-      <MapMenu options={options} onChange={changeOptions} />
+      <MapMenu options={options} open={menuOpen} onOpen={setMenuOpen} onChange={changeOptions} />
       {plan && options.heatmap && (
         <LayerSwitch
           value={layer}

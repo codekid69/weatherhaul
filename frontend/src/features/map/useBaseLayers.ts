@@ -1,6 +1,7 @@
 import type { Map as MapLibre, RasterTileSource } from 'maplibre-gl'
 import { useEffect } from 'react'
 
+import { isLight } from '../../lib/device'
 import type { MapOptions } from '../../lib/map-options'
 import { firstLabelId } from './useMap'
 
@@ -15,26 +16,26 @@ const PICTURES = {
   terrain: { tiles: `${USGS}/USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}`, maxzoom: 13 },
 }
 
-/** Satellite and terrain go under the roads, so the routes and road numbers stay readable. */
-export function useBaseLayers(map: MapLibre | null, { base, radar }: MapOptions) {
+type Picture = keyof typeof PICTURES
+
+/**
+ * Satellite and terrain go under the roads, so the routes and road numbers stay readable.
+ *
+ * A picture stays on the map once used, only hidden, so going back to it is instant. Opening the
+ * menu starts loading them unseen (`warm`), before one is chosen.
+ */
+export function useBaseLayers(map: MapLibre | null, { base, radar }: MapOptions, warm: boolean) {
   useEffect(() => {
-    if (!map || base === 'map') return
-    const { tiles, maxzoom } = PICTURES[base]
-    map.addSource('picture', {
-      type: 'raster',
-      tiles: [tiles],
-      tileSize: 256,
-      maxzoom,
-      attribution: USGS_CREDIT,
-    })
-    const firstRoad = map.getStyle().layers.find(({ id }) => /^(tunnel|highway)_/.test(id))?.id
-    map.addLayer({ id: 'picture', type: 'raster', source: 'picture' }, firstRoad)
-    return () => {
-      if (!map.style) return
-      map.removeLayer('picture')
-      map.removeSource('picture')
+    if (!map) return
+    const wanted = Object.keys(PICTURES) as Picture[]
+    for (const id of wanted) {
+      const isShown = id === base
+      if ((isShown || (warm && !isLight)) && !map.getLayer(id)) addPicture(map, id)
+      if (!map.getLayer(id)) continue
+      map.setLayoutProperty(id, 'visibility', isShown || warm ? 'visible' : 'none')
+      map.setPaintProperty(id, 'raster-opacity', isShown ? 1 : 0)
     }
-  }, [map, base])
+  }, [map, base, warm])
 
   useEffect(() => {
     if (!map || !radar) return
@@ -62,4 +63,22 @@ export function useBaseLayers(map: MapLibre | null, { base, radar }: MapOptions)
       map.removeSource('radar')
     }
   }, [map, radar])
+}
+
+function addPicture(map: MapLibre, id: Picture) {
+  const { tiles, maxzoom } = PICTURES[id]
+  map.addSource(id, {
+    type: 'raster',
+    tiles: [tiles],
+    // These come as 256 pixel tiles. Asking for one zoom level less means a quarter of the
+    // requests, which matters most on a tilted map that sees far into the distance.
+    tileSize: 512,
+    maxzoom,
+    attribution: USGS_CREDIT,
+  })
+  const firstRoad = map.getStyle().layers.find((layer) => /^(tunnel|highway)_/.test(layer.id))?.id
+  map.addLayer(
+    { id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-fade-duration': 120 } },
+    firstRoad,
+  )
 }

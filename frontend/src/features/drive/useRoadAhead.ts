@@ -2,9 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 
 import { fetchRoadAhead } from '../../api/client'
 import type { RoadAhead, Route } from '../../api/types'
-import { stretch, writeLine } from '../../lib/road'
+import { ROAD_WINDOW, roadWindow } from '../../lib/offline'
 
-const WINDOW = 30 // miles asked for at a time
 const WARN_WITHIN = 1.5 // miles
 
 export interface Upcoming {
@@ -15,10 +14,10 @@ export interface Upcoming {
 
 /** Speed limit here and the next bridge, tunnel or steep grade. Empty while unknown. */
 export function useRoadAhead(route: Route, mile: number, nextTurn: number): Upcoming {
-  const page = Math.floor(mile / WINDOW)
+  const page = Math.floor(mile / ROAD_WINDOW)
   const here = usePage(route, page)
   usePage(route, page + 1) // fetched early, so crossing into it is seamless
-  const offset = page * WINDOW
+  const offset = page * ROAD_WINDOW
 
   let speedLimit: number | null = null
   let notice: Upcoming['notice'] = null
@@ -43,14 +42,10 @@ function kindOf({ from, to, level, grade }: RoadAhead) {
 }
 
 function usePage(route: Route, page: number) {
-  const from = page * WINDOW
+  const from = page * ROAD_WINDOW
   return useQuery({
     queryKey: ['road-ahead', route.road, page],
-    queryFn: ({ signal }) =>
-      fetchRoadAhead(
-        writeLine(stretch(route.road, from, Math.min(route.miles, from + WINDOW))),
-        signal,
-      ),
+    queryFn: ({ signal }) => fetchRoadAhead(roadWindow(route, from), signal),
     enabled: from < route.miles - 0.2,
     staleTime: Infinity,
   }).data

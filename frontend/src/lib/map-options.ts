@@ -5,9 +5,17 @@ export interface MapOptions {
   heatmap: boolean
   radar: boolean
   times: boolean
+  /** Tilted view while driving. */
+  tilted: boolean
 }
 
-const DEFAULTS: MapOptions = { base: 'map', heatmap: true, radar: false, times: true }
+const DEFAULTS: MapOptions = {
+  base: 'map',
+  heatmap: true,
+  radar: false,
+  times: true,
+  tilted: false,
+}
 const KEY = 'map-options'
 
 /** What the map shows, remembered on this device. */

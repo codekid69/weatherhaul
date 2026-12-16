@@ -129,15 +129,31 @@ The browser paints it to a canvas, blending between grid points and between hour
 - **Rechecks** plan again from the truck's position and heading. The heading matters: without it, a truck on
   I-25 can be placed on the street that crosses above it. If the same roads are still best the drive carries
   on with the newer forecast. Otherwise the better route is offered.
+- **Flat or 3D.** Flat is the default because it is easiest to read at a glance. 3D adds buildings and a
+  horizon, and is one press away.
 - **Which road.** Near a junction the view closes in, the turn is drawn as an arrow on the road, and the app
   says when the route goes over a bridge or through a tunnel. Speed limits, bridges, tunnels and grades come
   from Valhalla, 30 miles at a time.
 - A route with No Travel miles can be previewed but not started.
 
+## Dead zones and weak phones
+
+A service worker (`frontend/sw.template.js`) stores the app on first visit. Map tiles and road data are used
+from storage first, since they do not change. Plans, places and alerts try the network first and fall back to
+the stored copy, and the app says when there is no connection. Storing the map along a route is a button and
+not automatic, because it can be a lot of data.
+
+With little memory, few cores, data saver on or a 3G connection, the map uses fewer pixels, skips 3D
+buildings and tilts less. Directions, risk and alerts are the same.
+
+Satellite and terrain start loading when the layer menu opens, and stay on the map once used, so switching is
+immediate. They are requested one zoom level lower, which is a quarter of the tiles.
+
 ## The map
 
 It covers only where the app works. The camera stops at the lower 48, everything outside is faded, and the
-basemap's country, sea and foreign city labels are hidden. State borders and interstates are drawn up.
+basemap's country, sea and foreign city labels are hidden. Water is blue, parks are green and interstates
+stand out, as on the maps people already use. Yellow, orange and red are kept for weather.
 
 ## Motion
 

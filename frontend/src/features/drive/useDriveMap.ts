@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 
 import type { Plan } from '../../api/types'
 import type { Drive } from '../../lib/drive'
+import { isLight } from '../../lib/device'
 import { plannedTimeAt } from '../../lib/pace'
 import type { Playhead } from '../../lib/playhead'
 import { stretch } from '../../lib/road'
@@ -21,11 +22,18 @@ export function useDriveMap(
   plan: Plan | undefined,
   drive: Drive | null,
   following: boolean,
+  tilted: boolean,
   playhead: Playhead,
   onLookAround: () => void,
 ) {
   const isFollowing = useRef(following)
   useEffect(() => void (isFollowing.current = following), [following])
+  const isTilted = useRef(tilted)
+  useEffect(() => {
+    isTilted.current = tilted
+    if (map?.getLayer(BUILDINGS))
+      map.setLayoutProperty(BUILDINGS, 'visibility', tilted ? 'visible' : 'none')
+  }, [map, tilted])
   const lookAround = useRef(onLookAround)
   useEffect(() => void (lookAround.current = onLookAround))
 
@@ -40,7 +48,8 @@ export function useDriveMap(
     map.setMaxBounds(null) // a tilted view sees past the edge of the country
     for (const id of HIDDEN_WHILE_DRIVING) map.setLayoutProperty(id, 'visibility', 'none')
     for (const id of ['route-casing', 'route-risk']) map.setFilter(id, ['get', 'selected'])
-    addBuildings(map)
+    if (!isLight) addBuildings(map, isTilted.current)
+    map.setSky(SKY)
     addTurnArrow(map)
 
     const puck = new Marker({
@@ -88,14 +97,14 @@ export function useDriveMap(
         view.lat += (shown.lat - view.lat) * Math.min(1, ease * 2.5)
         view.bearing += angleBetween(view.bearing, shown.heading) * ease
         view.zoom += (zoom - view.zoom) * ease
-        view.pitch += ((calm ? 0 : 58) - view.pitch) * ease
+        view.pitch += ((isTilted.current ? 52 : 0) - view.pitch) * ease
         const { clientHeight } = map.getContainer()
         map.jumpTo({
           center: [view.lon, view.lat],
           bearing: view.bearing,
           zoom: view.zoom,
           pitch: view.pitch,
-          padding: { top: clientHeight * 0.42, bottom: 0, left: 0, right: 0 },
+          padding: { top: clientHeight * 0.4, bottom: 0, left: 0, right: 0 },
         })
       } else {
         // Pick up from wherever the driver has dragged the map to.
@@ -153,19 +162,50 @@ const zoomFor = (milesToTurn: number) =>
 /** The short way round, from -180 to 180. */
 const angleBetween = (from: number, to: number) => ((((to - from) % 360) + 540) % 360) - 180
 
-function addBuildings(map: MapLibre) {
+/** Haze toward the horizon, so a tilted map fades out instead of ending in a hard edge. */
+const SKY = {
+  'sky-color': '#a9d6ee',
+  'horizon-color': '#eaf3f8',
+  'fog-color': '#f1f5f6',
+  'sky-horizon-blend': 0.7,
+  'horizon-fog-blend': 0.6,
+  'fog-ground-blend': 0.75,
+}
+
+function addBuildings(map: MapLibre, visible: boolean) {
   map.addLayer(
     {
       id: BUILDINGS,
       type: 'fill-extrusion',
       source: 'openmaptiles',
       'source-layer': 'building',
-      minzoom: 14,
+      minzoom: 14.5,
+      layout: { visibility: visible ? 'visible' : 'none' },
       paint: {
-        'fill-extrusion-color': '#cfd6de',
-        'fill-extrusion-height': ['get', 'render_height'],
+        // Taller is slightly darker, so towers stand out from sheds. They rise as the map closes in.
+        'fill-extrusion-color': [
+          'interpolate',
+          ['linear'],
+          ['get', 'render_height'],
+          0,
+          '#e9ebee',
+          40,
+          '#d5dbe3',
+          150,
+          '#bcc6d3',
+        ],
+        'fill-extrusion-height': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          14.5,
+          0,
+          15.3,
+          ['get', 'render_height'],
+        ],
         'fill-extrusion-base': ['get', 'render_min_height'],
-        'fill-extrusion-opacity': 0.75,
+        'fill-extrusion-opacity': 0.7,
+        'fill-extrusion-vertical-gradient': true,
       },
     },
     map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id,

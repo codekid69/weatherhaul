@@ -119,7 +119,7 @@ def test_rest_breaks_move_arrival_but_not_driving_time(query, monkeypatch):
 
 def test_an_official_warning_is_shown_and_rules_out_a_plain_go(query, monkeypatch):
     square = [(40, -93), (42, -93), (42, -92), (40, -92), (40, -93)]
-    warning = Alert("High Wind Warning", True, 0, 9e9, "https://example.com", [square])
+    warning = Alert("High Wind Warning", True, 0, 9e9, [square])
     monkeypatch.setattr(service.alert_service, "current", lambda: [warning])
     monkeypatch.setattr(
         service.LiveWeather, "forecasts", lambda self, cells, **_: {c: _calm() for c in cells}
@@ -129,6 +129,7 @@ def test_an_official_warning_is_shown_and_rules_out_a_plain_go(query, monkeypatc
     assert body["verdict"] == "caution"
     assert best["exposure"]["worst"] == "low"  # the brief's scoring is untouched
     assert best["alerts"][0]["event"] == "High Wind Warning"
+    assert best["alerts"][0]["url"].startswith("https://forecast.weather.gov/MapClick.php?lat=41")
 
 
 def test_a_plan_survives_without_the_alert_service(query, monkeypatch):
@@ -182,7 +183,7 @@ def test_unroutable_trip_explains_itself(query, monkeypatch):
 
 def test_examples_put_the_roughest_weather_first(monkeypatch):
     around_atlanta = [(33, -85), (35, -85), (35, -84), (33, -84), (33, -85)]
-    warning = Alert("Winter Storm Warning", True, 0, 9e9, "", [around_atlanta])
+    warning = Alert("Winter Storm Warning", True, 0, 9e9, [around_atlanta])
     monkeypatch.setattr(service.alert_service, "current", lambda: [warning])
     body = Client(SERVER_NAME="localhost").get("/api/examples").json()
     first = body["examples"][0]

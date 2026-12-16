@@ -8,6 +8,7 @@ import {
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { type RefObject, useEffect, useState } from 'react'
 
+import { isLight } from '../../lib/device'
 import { FitControl } from './FitControl'
 import { fenceToUsa, showUsa, styleForTrucking } from './usaMap'
 
@@ -29,7 +30,9 @@ export function useMap(container: RefObject<HTMLDivElement | null>) {
       center: [-96, 38.5],
       zoom: 3.6,
       renderWorldCopies: false,
-      pixelRatio: Math.min(devicePixelRatio, 2), // a third step costs a phone more than it shows
+      pixelRatio: Math.min(devicePixelRatio, isLight ? 1.25 : 2), // more costs more than it shows
+      maxTileCacheSize: isLight ? 60 : 300,
+      fadeDuration: isLight ? 0 : 200,
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,

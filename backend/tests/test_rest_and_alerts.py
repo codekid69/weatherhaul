@@ -42,7 +42,7 @@ def checkpoints():
 
 
 def alert(start=0, end=10 * HOUR, rings=None, event="High Wind Warning"):
-    return Alert(event, True, start, end, "", rings or [box(-1, 1, 0.3, 0.8)])
+    return Alert(event, True, start, end, rings or [box(-1, 1, 0.3, 0.8)])
 
 
 def test_an_alert_is_met_only_in_its_area(checkpoints):
