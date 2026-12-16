@@ -82,7 +82,6 @@ def look_ahead(request: HttpRequest) -> JsonResponse:
                     "to": round(s.end_mile, 2),
                     "speed_limit": s.speed_limit,
                     "level": s.level,
-                    "grade": s.grade,
                 }
                 for s in road_ahead.look(form.cleaned_data["line"])
             ]

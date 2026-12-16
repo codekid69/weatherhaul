@@ -132,8 +132,8 @@ The browser paints it to a canvas, blending between grid points and between hour
 - **Flat or 3D.** Flat is the default because it is easiest to read at a glance. 3D adds buildings and a
   horizon, and is one press away.
 - **Which road.** Near a junction the view closes in, the turn is drawn as an arrow on the road, and the app
-  says when the route goes over a bridge or through a tunnel. Speed limits, bridges, tunnels and grades come
-  from Valhalla, 30 miles at a time.
+  says when the route goes over a bridge or through a tunnel. Speed limits, bridges and tunnels come
+  from Valhalla, 30 miles at a time. Its grades are left out: they reported 9% on flat city interstates.
 - A route with No Travel miles can be previewed but not started.
 
 ## Dead zones and weak phones

@@ -123,7 +123,12 @@ function usePopup(
   const [lon, lat] = position ?? []
   useEffect(() => {
     if (!map || lon === undefined || lat === undefined) return
-    const popup = new Popup({ offset: 14, closeOnClick: false, maxWidth: '280px' })
+    const popup = new Popup({
+      offset: 14,
+      focusAfterOpen: false,
+      closeOnClick: false,
+      maxWidth: '280px',
+    })
       .setLngLat([lon, lat])
       .setDOMContent(element)
       .addTo(map)

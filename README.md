@@ -42,7 +42,8 @@ Each of these changes what a driver would decide.
   sit beside the score and never change it.
 - **A better departure.** When the forecast is bad, the first hour in the next day that improves it.
 - **Driving mode.** Follows the truck by GPS on a flat or 3D map, with turn-by-turn directions, an arrow on
-  the junction, speed limits, and notice of bridges, tunnels and steep grades. Away from the route it plays
+  the junction, speed limits, and notice of bridges
+  and tunnels. Away from the route it plays
   a labelled preview of the same drive.
 - **Weather at your speed.** On the road, risk ahead is worked out again from the truck's real pace: "Severe
   wind in 96 mi at 6:42 AM if you keep this speed. Stopping for 2 h would avoid the worst of it."
@@ -77,7 +78,7 @@ flowchart LR
 | `GET /api/plan` | Routes, checkpoints, risk, recommendation, alerts and the heatmap grid |
 | `GET /api/places` | Place suggestions with their time zones |
 | `GET /api/examples` | Sample trips, roughest current weather first |
-| `GET /api/road-ahead` | Speed limits, bridges, tunnels and grades along a stretch of road |
+| `GET /api/road-ahead` | Speed limits, bridges and tunnels along a stretch of road |
 
 ```
 backend/planner/

@@ -136,7 +136,17 @@ a.button-quiet:visited {
   font-size: 1rem;
 }
 
-/* A warning sign, like the ones that announce a grade. */
+.drive-tag {
+  width: fit-content;
+  margin-top: 8px;
+  padding: 5px 10px 3px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.9);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+/* A warning sign, like the ones that announce a bridge. */
 .drive-notice {
   background: var(--sign-yellow);
   color: #17130a;

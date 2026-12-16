@@ -143,11 +143,7 @@ export function DriveHud(props: Props) {
             {Math.round(plannedPace(route, mile))} was planned.
           </p>
         )}
-        {isPreview && (
-          <p className="drive-banner">
-            <strong>Preview.</strong> {reason ?? 'Real route and forecast, position not live.'}
-          </p>
-        )}
+        {isPreview && <PreviewNote reason={reason} />}
       </div>
 
       <button
@@ -228,13 +224,27 @@ export function DriveHud(props: Props) {
 
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
+/** Says it in full once, then steps back to a tag. The road deserves the attention. */
+function PreviewNote({ reason }: { reason: string | null }) {
+  const [short, setShort] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setShort(true), 7000)
+    return () => clearTimeout(timer)
+  }, [])
+  if (short) return <p className="drive-tag">Preview</p>
+  return (
+    <p className="drive-banner">
+      <strong>Preview.</strong> {reason ?? 'Real route and forecast, position not live.'}
+    </p>
+  )
+}
+
 function RoadNotice({ upcoming: { notice } }: { upcoming: Upcoming }) {
   if (!notice) return null
   const distance = notice.inMiles < 0.03 ? 'now' : `in ${ahead(notice.inMiles)}`
   const text = {
     bridge: `Your road goes over a bridge ${distance}`,
     tunnel: `Your road goes through a tunnel ${distance}`,
-    grade: `Steep ${notice.grade < 0 ? 'downhill' : 'uphill'}, up to ${Math.abs(notice.grade)}%, ${distance}`,
   }[notice.kind]
   return <p className="drive-notice">{text}</p>
 }

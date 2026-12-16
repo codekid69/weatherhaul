@@ -249,15 +249,13 @@ def test_second_engine_directions_are_written_out(step, expected):
     assert routing._osrm_direction({"maneuver": step, "name": "Main St"}) == expected
 
 
-def test_road_ahead_joins_equal_stretches_and_keeps_only_steep_grades():
-    plain = {"length": 1.0, "speed_limit": 65, "max_upward_grade": 2, "max_downward_grade": -3}
-    stretches = road_ahead.join(
-        [plain, plain, plain | {"bridge": True}, plain | {"max_downward_grade": -7}]
-    )
-    assert [(s.start_mile, s.end_mile, s.level, s.grade) for s in stretches] == [
-        (0, 2, "ground", 0),
-        (2, 3, "bridge", 0),
-        (3, 4, "ground", -7),
+def test_road_ahead_joins_equal_stretches():
+    plain = {"length": 1.0, "speed_limit": 65}
+    stretches = road_ahead.join([plain, plain, plain | {"bridge": True}, plain | {"tunnel": True}])
+    assert [(s.start_mile, s.end_mile, s.level) for s in stretches] == [
+        (0, 2, "ground"),
+        (2, 3, "bridge"),
+        (3, 4, "tunnel"),
     ]
 
 

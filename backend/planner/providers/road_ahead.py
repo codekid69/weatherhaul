@@ -1,4 +1,8 @@
-"""What the next miles of road are like: limits, bridges, tunnels, lanes and grades."""
+"""What the next miles of road are like: speed limits, bridges and tunnels.
+
+Grades are available too and left out on purpose. They come from coarse elevation data that reports
+9% on flat city interstates, and a false warning is worse than none.
+"""
 
 from dataclasses import dataclass
 from functools import lru_cache
@@ -7,8 +11,6 @@ from ..domain.geo import decode_polyline, encode_polyline
 from .http import request_json
 from .routing import VALHALLA_URL
 
-STEEP_PERCENT = 6  # where US highways start posting grade signs for trucks
-
 
 @dataclass(frozen=True)
 class Stretch:
@@ -16,7 +18,6 @@ class Stretch:
     end_mile: float
     speed_limit: int | None
     level: str  # "bridge", "tunnel" or "ground"
-    grade: int  # steepest percent, negative downhill, 0 when not steep
 
 
 @lru_cache(maxsize=512)
@@ -38,8 +39,6 @@ def look(line: str) -> tuple[Stretch, ...]:
                     "edge.speed_limit",
                     "edge.bridge",
                     "edge.tunnel",
-                    "edge.max_upward_grade",
-                    "edge.max_downward_grade",
                 ],
             },
         },
@@ -54,13 +53,10 @@ def join(edges: list[dict]) -> list[Stretch]:
         end = mile + edge["length"]
         limit = edge.get("speed_limit")
         level = "tunnel" if edge.get("tunnel") else "bridge" if edge.get("bridge") else "ground"
-        up, down = edge.get("max_upward_grade", 0), edge.get("max_downward_grade", 0)
-        steepest = up if up >= -down else down
-        grade = steepest if abs(steepest) >= STEEP_PERCENT else 0
         last = out[-1] if out else None
-        if last and (last.speed_limit, last.level, last.grade) == (limit, level, grade):
-            out[-1] = Stretch(last.start_mile, end, limit, level, grade)
+        if last and (last.speed_limit, last.level) == (limit, level):
+            out[-1] = Stretch(last.start_mile, end, limit, level)
         else:
-            out.append(Stretch(mile, end, limit, level, grade))
+            out.append(Stretch(mile, end, limit, level))
         mile = end
     return out

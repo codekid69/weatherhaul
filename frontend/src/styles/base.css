@@ -120,7 +120,7 @@ small {
 
 .app {
   display: grid;
-  grid-template-columns: 432px minmax(0, 1fr);
+  grid-template-columns: 456px minmax(0, 1fr);
   height: 100dvh;
 }
 

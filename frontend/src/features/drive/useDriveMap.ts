@@ -208,7 +208,7 @@ function addBuildings(map: MapLibre, visible: boolean) {
         'fill-extrusion-vertical-gradient': true,
       },
     },
-    map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id,
+    'route-casing', // under the route, so a tower never hides the road to take
   )
 }
 

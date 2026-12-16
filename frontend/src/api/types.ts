@@ -157,6 +157,4 @@ export interface RoadAhead {
   to: number
   speed_limit: number | null
   level: 'ground' | 'bridge' | 'tunnel'
-  /** Steepest percent, negative downhill. 0 when it is not steep enough to sign. */
-  grade: number
 }

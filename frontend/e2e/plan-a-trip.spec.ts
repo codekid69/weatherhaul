@@ -248,3 +248,14 @@ test('an official alert links to a page people can read', async ({ page }) => {
   test.skip((await alerts.count()) === 0, 'no alerts on this trip today')
   await expect(alerts.first()).toHaveAttribute('href', /^https:\/\/forecast\.weather\.gov\//)
 })
+
+test('the results fit beside a scrollbar', async ({ page }) => {
+  test.skip(test.info().project.name === 'phone', 'phone scrollbars take no room')
+  await runStorm(page)
+  const overflow = await page.evaluate(() => {
+    const panel = document.querySelector<HTMLElement>('.panel')!
+    panel.style.width = `${panel.clientWidth - 16}px`
+    return panel.scrollWidth - panel.clientWidth
+  })
+  expect(overflow).toBe(0)
+})

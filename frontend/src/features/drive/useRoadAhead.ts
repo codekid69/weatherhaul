@@ -4,15 +4,15 @@ import { fetchRoadAhead } from '../../api/client'
 import type { RoadAhead, Route } from '../../api/types'
 import { ROAD_WINDOW, roadWindow } from '../../lib/offline'
 
-const WARN_WITHIN = 1.5 // miles
+const WARN_WITHIN = 0.5 // miles
 
 export interface Upcoming {
   speedLimit: number | null
-  /** The next thing that answers "which road?" or needs a lower gear. */
-  notice: { kind: 'bridge' | 'tunnel' | 'grade'; inMiles: number; grade: number } | null
+  /** The next thing that answers "which road?". */
+  notice: { kind: 'bridge' | 'tunnel'; inMiles: number } | null
 }
 
-/** Speed limit here and the next bridge, tunnel or steep grade. Empty while unknown. */
+/** Speed limit here and the next bridge or tunnel. Empty while unknown. */
 export function useRoadAhead(route: Route, mile: number, nextTurn: number): Upcoming {
   const page = Math.floor(mile / ROAD_WINDOW)
   const here = usePage(route, page)
@@ -29,16 +29,16 @@ export function useRoadAhead(route: Route, mile: number, nextTurn: number): Upco
     // At a junction even a short bridge settles the question of which road to take.
     const atJunction = part.level === 'bridge' && Math.abs(from - nextTurn) < 0.25
     const kind = atJunction ? 'bridge' : kindOf(part)
-    if (kind && !notice) notice = { kind, inMiles: Math.max(0, from - mile), grade: part.grade }
+    if (kind && !notice) notice = { kind, inMiles: Math.max(0, from - mile) }
   }
   return { speedLimit, notice }
 }
 
 /** Long enough to notice. Highways cross a short bridge every mile, and nobody needs telling. */
-function kindOf({ from, to, level, grade }: RoadAhead) {
+function kindOf({ from, to, level }: RoadAhead) {
   if (level === 'tunnel') return 'tunnel'
   if (level === 'bridge' && to - from > 0.12) return 'bridge'
-  return grade && to - from > 0.5 ? 'grade' : null
+  return null
 }
 
 function usePage(route: Route, page: number) {

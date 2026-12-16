@@ -35,6 +35,14 @@ export function useBaseLayers(map: MapLibre | null, { base, radar }: MapOptions,
       map.setLayoutProperty(id, 'visibility', isShown || warm ? 'visible' : 'none')
       map.setPaintProperty(id, 'raster-opacity', isShown ? 1 : 0)
     }
+    // Dark names disappear against a photograph.
+    const [text, halo] = base === 'satellite' ? ['#ffffff', '#10161d'] : ['#1c2430', '#ffffff']
+    for (const { id, type } of map.getStyle().layers) {
+      if (type !== 'symbol' || !id.startsWith('label_')) continue
+      map.setPaintProperty(id, 'text-color', text)
+      map.setPaintProperty(id, 'text-halo-color', halo)
+      map.setPaintProperty(id, 'text-halo-width', base === 'satellite' ? 1.6 : 1.2)
+    }
   }, [map, base, warm])
 
   useEffect(() => {
