@@ -27,6 +27,10 @@ class TestForecast:
     def test_exact_hours_use_their_own_values(self):
         assert self.forecast.at(2 * HOUR) == Weather(30, 40, 0.6, 0)
 
+    def test_scored_values_match_the_displayed_precision(self):
+        weather = Forecast(0, [24.96], [30.04], [0.098], [0.494]).at(0)
+        assert weather == Weather(25.0, 30.0, 0.1, 0.49)
+
     @pytest.mark.parametrize("moment", [-1, 2 * HOUR + 1])
     def test_moments_outside_the_forecast_have_no_weather(self, moment):
         assert self.forecast.at(moment) is None

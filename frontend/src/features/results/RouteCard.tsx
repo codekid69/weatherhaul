@@ -1,6 +1,6 @@
 import type { Level, Route } from '../../api/types'
 import { routeName } from '../../lib/explain'
-import { clock, duration, miles } from '../../lib/format'
+import { duration, miles, weekdayClock } from '../../lib/format'
 import { LEVEL_LABEL, LEVELS } from '../../lib/risk'
 import { RiskStrip } from './RiskStrip'
 import { RoadShields } from './RoadShield'
@@ -34,7 +34,7 @@ export function RouteCard({ route, fastest, recommended, selected, onSelect }: P
         <RiskStrip route={route} />
         <span className="route-risk">
           <span>{describeExposure(route)}</span>
-          <span>Arrive {clock(last.eta, last.timezone)}</span>
+          <span>Arrive {weekdayClock(last.eta, last.timezone)}</span>
         </span>
       </button>
     </li>

@@ -71,7 +71,7 @@ function Reading({ checkpoint: { weather, cause } }: { checkpoint: Checkpoint })
   if (!weather) return <td colSpan={3}>No forecast this far ahead</td>
   return (
     <>
-      <td data-cause={cause === 'wind' || undefined}>{Math.round(weather.wind)}</td>
+      <td data-cause={cause === 'wind' || undefined}>{weather.wind.toFixed(1)}</td>
       <td data-cause={cause === 'rain' || undefined}>{amount(weather.rain)}</td>
       <td data-cause={cause === 'snow' || undefined}>{amount(weather.snow)}</td>
     </>

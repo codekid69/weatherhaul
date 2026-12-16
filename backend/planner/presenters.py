@@ -70,10 +70,10 @@ def _checkpoint(report: CheckpointReport) -> dict:
         "load_rule": report.assessment.load_rule_applied,
         "weather": weather
         and {
-            "wind": round(weather.wind_mph, 1),
-            "gust": round(weather.gust_mph, 1),
-            "rain": round(weather.rain_in_hr, 2),
-            "snow": round(weather.snow_in_hr, 2),
+            "wind": weather.wind_mph,
+            "gust": weather.gust_mph,
+            "rain": weather.rain_in_hr,
+            "snow": weather.snow_in_hr,
         },
         "path": [_position(p) for p in report.path],
     }
@@ -90,9 +90,9 @@ def _heatmap(heatmap: Heatmap) -> dict:
         "nodes": [row * grid.columns + column for row, column in grid.nodes],
         "start": heatmap.start,
         "hours": heatmap.hours,
-        "wind": _layer(heatmap.weather, lambda w: round(w.wind_mph, 1)),
-        "rain": _layer(heatmap.weather, lambda w: round(w.rain_in_hr, 2)),
-        "snow": _layer(heatmap.weather, lambda w: round(w.snow_in_hr, 2)),
+        "wind": _layer(heatmap.weather, lambda w: w.wind_mph),
+        "rain": _layer(heatmap.weather, lambda w: w.rain_in_hr),
+        "snow": _layer(heatmap.weather, lambda w: w.snow_in_hr),
     }
 
 

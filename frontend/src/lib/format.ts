@@ -23,6 +23,10 @@ export const dayClock = (unix: number, timeZone: string) =>
     .format(unix * 1000)
     .replace(',', '')
 
+/** "Sat 10:51 AM" */
+export const weekdayClock = (unix: number, timeZone: string) =>
+  formatter(timeZone, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(unix * 1000)
+
 /** "CST" */
 export function zoneName(timeZone: string, at = new Date()) {
   const parts = formatter(timeZone, { timeZoneName: 'short' }).formatToParts(at)

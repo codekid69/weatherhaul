@@ -36,6 +36,7 @@
 
 .layer-switch {
   position: absolute;
+  z-index: 5; /* above markers and popups */
   top: 12px;
   left: 12px;
   overflow: hidden;
@@ -223,6 +224,13 @@
   }
 
   .legend span {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Times are in the list below. On a small map the letter and the risk colour are enough. */
+  .route-badge span {
     display: none;
   }
 }

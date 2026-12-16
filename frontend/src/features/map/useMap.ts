@@ -39,7 +39,12 @@ export function useMap(container: RefObject<HTMLDivElement | null>) {
       }),
       'bottom-right',
     )
-    instance.on('load', () => setMap(instance))
+    instance.on('load', () => {
+      // The credits open by default. On a phone they would hide the route, so start them closed.
+      const credits = container.current?.querySelector('.maplibregl-ctrl-attrib')
+      if (innerWidth <= 860) credits?.classList.remove('maplibregl-compact-show')
+      setMap(instance)
+    })
     const slow = setTimeout(() => !instance.isStyleLoaded() && setFailed(true), 20_000)
     instance.once('load', () => {
       clearTimeout(slow)

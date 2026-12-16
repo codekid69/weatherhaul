@@ -62,7 +62,9 @@ export function useRouteLayers(
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     map.resize() // the timeline has just taken space from the map
     const roomy = map.getContainer().clientWidth > 700
-    const padding = { top: 56, right: 56, bottom: 48, left: roomy ? 120 : 40 }
+    const padding = roomy
+      ? { top: 56, right: 56, bottom: 48, left: 120 }
+      : { top: 130, right: 48, bottom: 24, left: 48 } // clear of the layer switch on a phone
     map.fitBounds(bounds, { padding, duration: calm ? 0 : 900 })
   }, [map, plan])
 

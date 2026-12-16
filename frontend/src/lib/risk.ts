@@ -38,5 +38,5 @@ const UNIT: Record<Cause, string> = { wind: 'mph', rain: 'in/hr', snow: 'in/hr' 
 
 export function formatReading(kind: Cause, weather: Weather): string {
   const value = weather[kind]
-  return `${kind === 'wind' ? Math.round(value) : value.toFixed(2)} ${UNIT[kind]}`
+  return `${value.toFixed(kind === 'wind' ? 1 : 2)} ${UNIT[kind]}`
 }

@@ -32,7 +32,11 @@ class Forecast:
             self.rain[after],  # the total for the hour that contains this moment
             self.snow[after],
         )
-        return None if None in values else Weather(*values)
+        if None in values:
+            return None
+        # Scored at the precision shown on screen, so 24.96 mph is never displayed as "25.0, Low".
+        wind, gust, rain, snow = values
+        return Weather(round(wind, 1), round(gust, 1), round(rain, 2), round(snow, 2))
 
 
 def _blend(a: float | None, b: float | None, t: float) -> float | None:
