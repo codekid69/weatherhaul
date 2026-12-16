@@ -35,15 +35,16 @@ Criteria in order, each one only separating routes the previous ones left equal:
 |---|---|---|
 | 1 | Fewest No Travel miles | 1 mile |
 | 2 | Fewest Severe miles | 1 mile |
-| 3 | Fewest High miles | 1 mile |
-| 4 | Fewest miles without a forecast | 1 mile |
+| 3 | Fewest miles without a forecast | 1 mile |
+| 4 | Fewest High miles | 1 mile |
 | 5 | Lowest average risk, weighted by distance (Low 0 to No Travel 4) | 0.1 |
 | 6 | Shortest travel time | |
 
-2, 3, 5 and 6 are the brief's list. No Travel goes first because driving it can never be better than
-Severe. The tolerances exist because the brief also asks to balance risk against time: on a live
+2, 4, 5 and 6 are the brief's list. No Travel goes first because driving it can never be better than
+Severe. Unknown weather goes before High because it could turn out to be worse. The tolerances exist because the brief also asks to balance risk against time: on a live
 Cheyenne to Salt Lake City run, strict ordering chose a route 2 hours longer to save an average risk of
-0.06.
+0.06. When a slightly calmer route is passed over, the sign names it and the time it would cost. Setting
+`tolerance=0` on `average_risk` in `domain/ranking.py` restores strict order.
 
 If even the best route has No Travel miles, the app says "Do not depart".
 
@@ -61,18 +62,22 @@ A route is rejected if it is over 1.4 times the fastest, shares over 85% of its 
 route, or doubles back on itself. If three sensible routes do not exist, the app shows fewer and says so.
 
 Valhalla's truck profile is used where possible, with the loaded weight. Its public server refuses
-trips over 1,500 km, so longer ones use OSRM and show a notice that truck limits are not applied. One
-plan never mixes engines, so travel times stay comparable.
+trips whose stops are over 1,500 km apart in a straight line. A detour that passes the limit is asked for
+as two halves and joined. Trips that start over it use OSRM, with a notice that truck limits are not
+applied. OSRM also takes over if Valhalla is down or finds no road open to trucks. One plan never mixes
+engines, so travel times stay comparable. A detour that fails is skipped and the routes already found
+are kept.
 
 ## Forecast sources and limits
 
-Open-Meteo is the primary source. Its free tier allows 600 locations a minute, which a few long trips
-can use up, so:
+Open-Meteo is the primary source. Its free tier allows 600 calls a minute, 5,000 an hour and 10,000 a
+day. In testing, a few long trips in a row hit the limit, so each location appears to count as a call:
 
 - Checkpoints across all routes share forecast cells, starting at 0.1 degrees (about 7 miles). Cells
-  grow only when a trip needs more than 180.
+  grow when a trip needs more than 180, up to 0.5 degrees coast to coast. The results say how far apart
+  the forecast points are.
 - Forecasts are cached for 15 minutes in whole days, and plans for 10 minutes at the CDN.
-- If Open-Meteo is busy or down, the US National Weather Service answers instead. It is coarser: rain
+- If Open-Meteo is busy, down or has no data for the trip, the US National Weather Service answers instead. It is coarser: rain
   and snow come as 6 hour totals, about 3 days ahead. The app names the source it used.
 
 ## Heatmap
@@ -85,6 +90,8 @@ The browser paints it to a canvas, blending between grid points and between hour
 - Canvas rows follow the Mercator projection, so weather stays on the road it belongs to.
 - MapLibre's own `heatmap` layer draws point density, which would show where samples are, not what the
   weather is.
+- Wind blends from hour to hour. Rain and snow switch early in each hour, because a checkpoint uses the
+  total for the hour being driven.
 - The playhead lives outside React state, so moving it redraws the slider, heatmap and truck, not the page.
 - Hour 0 is departure, so the slider lines up with the ETAs.
 

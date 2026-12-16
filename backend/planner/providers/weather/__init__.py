@@ -33,6 +33,8 @@ class LiveWeather:
         for source in self._sources:
             try:
                 found = _fetch(source, wanted, *days)
+                if all(forecast.is_empty for forecast in found.values()):
+                    raise ProviderError("No forecast covers this trip.")
             except ProviderError as error:
                 logger.warning("%s failed: %s", source.name, error)
                 last_error = error

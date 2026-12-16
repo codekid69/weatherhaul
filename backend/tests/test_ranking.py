@@ -51,6 +51,28 @@ def test_all_routes_are_ordered_not_just_the_winner():
     assert rank(routes).order == [2, 1, 0]
 
 
+def test_the_choice_is_explained_against_the_fastest_other_route():
+    winner, second, fastest = exposure(hours=10), exposure(hours=14), exposure(severe=50, hours=9)
+    result = rank([winner, second, fastest])
+    assert result.order == [0, 1, 2]
+    assert (result.rival, result.decided_by) == (2, "severe_miles")
+
+
+def test_the_reason_survives_tolerances_that_do_not_chain():
+    # 0.08 ties with 0 and with 0.15, but 0.15 was knocked out by 0, not by the winner.
+    routes = [
+        exposure(low=100, hours=10),
+        exposure(low=92, moderate=8, hours=9),
+        exposure(low=85, moderate=15, hours=8),
+    ]
+    result = rank(routes)
+    assert (result.order[0], result.rival, result.decided_by) == (1, 2, "average_risk")
+
+
+def test_unknown_weather_does_not_beat_a_few_high_miles():
+    assert rank([exposure(low=240, high=3), exposure(low=0, no_data=250)]).order[0] == 0
+
+
 def test_a_single_route_needs_no_deciding_criterion():
     assert rank([exposure()]).decided_by is None
 

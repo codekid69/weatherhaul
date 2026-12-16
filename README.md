@@ -12,13 +12,15 @@ simulated storm, clearly labelled, through the same routing, risk and ranking co
 
 ## How it works
 
-1. **Routes.** Three distinct routes from Valhalla's truck profile, or OSRM for trips over 930 miles.
+1. **Routes.** Three distinct routes from Valhalla's truck profile, or OSRM when the two ends are
+   over 930 miles apart.
 2. **Checkpoints.** One every 10, 25 or 50 miles, each with its own arrival time.
 3. **Weather.** The forecast for that place at that hour, from Open-Meteo with the US National Weather
    Service as backup.
 4. **Risk.** The wind, rain, snow and load rules from the brief. The worst condition decides.
 5. **Recommendation.** Fewest Severe miles, then fewest High miles, then lowest average risk, then
-   shortest time.
+   shortest time. Average risks within 0.1 (on a 0 to 4 scale) count as equal, so a faster route can
+   win over a marginally calmer one. The app says when it does that.
 
 The map shows every route with its risk, ETAs and checkpoints over a heatmap of the corridor. The
 slider moves that forecast and the truck from 0 to 48 hours.

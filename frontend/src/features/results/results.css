@@ -37,6 +37,10 @@
   text-wrap: balance;
 }
 
+.sign h2:focus {
+  outline: none; /* focused by script, not a control */
+}
+
 .sign p {
   margin-top: 6px;
   font-size: 0.9375rem;
@@ -133,13 +137,13 @@
 
 .route-risk {
   grid-column: 1 / -1;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
   font-size: 0.875rem;
 }
 
-.route-risk span:last-child {
+.route-risk span + span {
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -204,7 +208,7 @@
   background: var(--field);
 }
 
-.checkpoints tbody tr[aria-selected='true'] {
+.checkpoints tbody tr[aria-current] {
   background: #dfe9f6;
 }
 

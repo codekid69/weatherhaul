@@ -19,13 +19,15 @@ interface Props {
 export function LayerSwitch({ value, thresholds, simulated, onChange }: Props) {
   return (
     <div className="layer-switch">
-      <div role="radiogroup" aria-label="Weather layer" className="layer-tabs">
+      <fieldset className="layer-tabs">
+        <legend className="visually-hidden">Weather layer</legend>
         {LAYERS.map(({ id, label }) => (
-          <button key={id} role="radio" aria-checked={id === value} onClick={() => onChange(id)}>
-            {label}
-          </button>
+          <label key={id}>
+            <input type="radio" name="layer" checked={id === value} onChange={() => onChange(id)} />
+            <span>{label}</span>
+          </label>
         ))}
-      </div>
+      </fieldset>
       <ul className="legend">
         {LEVELS.map((level, i) => {
           const range = value === 'risk' ? null : rangeOf(value, thresholds[value], i)

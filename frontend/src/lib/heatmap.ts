@@ -135,7 +135,10 @@ export class HeatmapPainter {
   #blendHours(cause: Cause, hour: number) {
     const before = Math.floor(hour)
     const after = Math.min(before + 1, this.#heatmap.hours)
-    const t = hour - before
+    const past = hour - before
+    // Rain and snow are totals for the hour being driven, so they switch to that hour's value
+    // early in it, as the checkpoints do. Wind changes evenly.
+    const t = cause === 'wind' ? past : Math.min(1, past * 6)
     const [a, b] = [this.#heatmap[cause][before], this.#heatmap[cause][after]]
     const out = this.#blended[cause]
     for (let i = 0; i < out.length; i++) {

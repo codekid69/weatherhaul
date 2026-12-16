@@ -19,7 +19,8 @@ export function TripSummary({ trip, onEdit }: { trip: Trip; onEdit: () => void }
           {trip.origin.name} to {trip.destination.name}
         </h2>
         <p>
-          Leaves {departure} {zoneName(trip.origin.timezone)} with {pounds(trip.loadLb)}
+          Leaves {departure} {zoneName(trip.origin.timezone, new Date(trip.departure))} with{' '}
+          {pounds(trip.loadLb)}
         </p>
       </div>
       <button className="button-quiet" onClick={onEdit}>

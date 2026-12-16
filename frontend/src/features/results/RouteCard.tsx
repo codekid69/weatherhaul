@@ -35,6 +35,9 @@ export function RouteCard({ route, fastest, recommended, selected, onSelect }: P
         <span className="route-risk">
           <span>{describeExposure(route)}</span>
           <span>Arrive {weekdayClock(last.eta, last.timezone)}</span>
+          {route.exposure.average !== null && (
+            <small>Average risk {route.exposure.average.toFixed(2)} of 4</small>
+          )}
         </span>
       </button>
     </li>

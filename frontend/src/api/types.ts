@@ -80,6 +80,8 @@ export interface Plan {
     forecast_cell_deg: number
   }
   verdict: Verdict
+  /** The fastest other route, and the criterion on which the first route beats it. */
+  compared_with: string | null
   decided_by: Criterion | null
   /** Best first. */
   routes: Route[]

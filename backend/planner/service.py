@@ -16,10 +16,11 @@ from .providers.weather import Forecast, LiveWeather, SimulatedStorm, cells_for,
 HEATMAP_HOURS = 48
 HOUR = 3600
 
-# Open-Meteo's free tier allows 600 locations a minute, so one plan stays well inside that.
+# Open-Meteo's free tier allows 600 calls a minute and a location counts as one. These keep a
+# typical plan near 300. The largest sizes are used as they are, even when over the limit.
 CHECKPOINT_CELL_SIZES = (0.1, 0.15, 0.2, 0.25, 0.35, 0.5)
 CHECKPOINT_CELL_LIMIT = 180
-HEATMAP_STEPS = (0.25, 0.35, 0.5, 0.75, 1.0, 1.5)
+HEATMAP_STEPS = (0.25, 0.35, 0.5, 0.75, 1.0, 1.5, 2.0)
 HEATMAP_POINT_LIMIT = 130
 
 

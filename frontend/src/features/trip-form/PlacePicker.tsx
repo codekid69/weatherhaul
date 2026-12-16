@@ -25,6 +25,7 @@ export function PlacePicker({ id, label, value, error, onChange }: Props) {
   if (value !== shown) {
     setShown(value)
     if (value) setText(fullName(value))
+    else if (shown && text === fullName(shown)) setText('') // cleared by a swap, not by typing
   }
 
   const query = useDebounced(text.trim(), 200)
@@ -33,6 +34,7 @@ export function PlacePicker({ id, label, value, error, onChange }: Props) {
     data: places = [],
     isFetching,
     isError,
+    isPlaceholderData,
   } = useQuery({
     queryKey: ['places', query.toLowerCase()],
     queryFn: ({ signal }) => searchPlaces(query, signal),
@@ -58,6 +60,7 @@ export function PlacePicker({ id, label, value, error, onChange }: Props) {
     }
     if (event.key === 'Enter') {
       event.preventDefault()
+      if (isPlaceholderData || query !== text.trim()) return // the list is for an earlier word
       choose(places[active] ?? places[0])
     }
   }

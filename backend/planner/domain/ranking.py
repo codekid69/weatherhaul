@@ -41,14 +41,15 @@ class Criterion:
     tolerance: float = 0  # differences this small or smaller count as equal
 
 
-# Applied in order. No Travel is not in the brief's list; driving it is never better than
-# Severe, so it goes first. The tolerances let travel time settle routes that are equally
-# safe for any practical purpose. Without them, one wet mile could cost a driver two hours.
+# Applied in order. The brief's list has no entry for No Travel or for miles without a forecast.
+# Driving No Travel is never better than Severe, so it goes first. Unknown weather could turn
+# out to be High, so it goes before High. The tolerances let travel time settle routes that are
+# equally safe for any practical purpose. Without them, one wet mile could cost two hours.
 CRITERIA = (
     Criterion("no_travel_miles", lambda e: e.miles[Level.NO_TRAVEL], tolerance=1),
     Criterion("severe_miles", lambda e: e.miles[Level.SEVERE], tolerance=1),
-    Criterion("high_miles", lambda e: e.miles[Level.HIGH], tolerance=1),
     Criterion("no_data_miles", lambda e: e.miles[Level.NO_DATA], tolerance=1),
+    Criterion("high_miles", lambda e: e.miles[Level.HIGH], tolerance=1),
     Criterion("average_risk", lambda e: e.average_risk or 0, tolerance=0.1),
     Criterion("travel_time", lambda e: e.seconds),
 )
@@ -57,40 +58,41 @@ CRITERIA = (
 @dataclass(frozen=True)
 class Ranking:
     order: list[int]  # route indexes, best first
-    decided_by: str | None  # the criterion that put the winner ahead of the runner-up
+    rival: int | None  # the fastest other route: the one a driver would otherwise take
+    decided_by: str | None  # the criterion that put the winner ahead of the rival
 
 
 def rank(exposures: list[Exposure]) -> Ranking:
     """Pick the best route, then the best of the rest, and so on."""
-    order, remaining = [], list(range(len(exposures)))
+    everyone = list(range(len(exposures)))
+    winner, beaten_on = _pick(exposures, everyone)
+    order, remaining = [winner], [i for i in everyone if i != winner]
+    if not remaining:
+        return Ranking(order, rival=None, decided_by=None)
+    rival = min(remaining, key=lambda i: exposures[i].seconds)
     while remaining:
-        best = _best(exposures, remaining)
+        best, _ = _pick(exposures, remaining)
         order.append(best)
         remaining.remove(best)
-    decided_by = (
-        _deciding_criterion(exposures[order[0]], exposures[order[1]]) if order[1:] else None
-    )
-    return Ranking(order, decided_by)
+    return Ranking(order, rival, beaten_on.get(rival))
 
 
-def _best(exposures: list[Exposure], contenders: list[int]) -> int:
-    """Each criterion keeps only the routes that match its best value."""
+def _pick(exposures: list[Exposure], contenders: list[int]) -> tuple[int, dict[int, str]]:
+    """The best route, and the criterion that knocked out each of the others.
+
+    Each criterion keeps only the routes that match its best value.
+    """
+    beaten_on = {}
     for criterion in CRITERIA:
         values = {i: criterion.measure(exposures[i]) for i in contenders}
         limit = min(values.values()) + criterion.tolerance
+        beaten_on |= {i: criterion.name for i in contenders if values[i] > limit}
         contenders = [i for i in contenders if values[i] <= limit]
-    return contenders[0]
-
-
-def _deciding_criterion(winner: Exposure, runner_up: Exposure) -> str | None:
-    for criterion in CRITERIA:
-        if criterion.measure(runner_up) - criterion.measure(winner) > criterion.tolerance:
-            return criterion.name
-    return None
+    return contenders[0], beaten_on
 
 
 def verdict(exposure: Exposure) -> str:
-    """ "stop", "caution" or "go" for the best route."""
+    """What to tell the driver about the best route: "stop", "caution" or "go"."""
     if exposure.miles[Level.NO_TRAVEL] > 0:
         return "stop"
     risky = exposure.worst >= Level.HIGH or exposure.miles[Level.NO_DATA] > 0

@@ -77,3 +77,31 @@ test('an empty form says what is missing', async ({ page }) => {
   await expect(page.getByText(/Enter a weight from 0/)).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'From' })).toBeFocused()
 })
+
+test('swapping and fast typing never pick a place the driver did not choose', async ({ page }) => {
+  await page.goto('/')
+  const [from, to] = ['From', 'To'].map((name) => page.getByRole('combobox', { name }))
+  await from.fill('Dallas')
+  await page
+    .getByRole('option', { name: /Dallas.*Texas/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: 'Swap origin and destination' }).click()
+  await expect(from).toHaveValue('')
+  await expect(to).toHaveValue(/Dallas/)
+
+  await from.fill('Memphis')
+  await expect(page.getByRole('option', { name: /Memphis/ }).first()).toBeVisible()
+  await from.fill('Houston')
+  await from.press('Enter')
+  await expect(from).not.toHaveValue(/Memphis/)
+})
+
+test('the weather layer can be changed from the keyboard', async ({ page }) => {
+  await runStorm(page)
+  await page.getByRole('radio', { name: 'Risk' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Wind' })).toBeChecked()
+  // 55 normally, 45 under this load. Phones hide the ranges to leave room for the map.
+  await expect(page.getByText('45 mph and up')).toBeAttached()
+})

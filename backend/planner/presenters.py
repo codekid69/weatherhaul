@@ -7,9 +7,11 @@ from .domain.route import name_routes
 from .service import CheckpointReport, Heatmap, Plan, RouteReport
 from .timezones import timezone_at
 
+IDS = "ABC"  # best route first
+
 
 def present_plan(plan: Plan) -> dict:
-    request = plan.request
+    request, ranking = plan.request, plan.ranking
     names = name_routes([report.route for report in plan.routes])
     return {
         "trip": {
@@ -24,10 +26,11 @@ def present_plan(plan: Plan) -> dict:
             "forecast_cell_deg": plan.forecast_cell_deg,
         },
         "verdict": plan.verdict,
-        "decided_by": plan.ranking.decided_by,
+        "compared_with": None if ranking.rival is None else IDS[ranking.order.index(ranking.rival)],
+        "decided_by": ranking.decided_by,
         "routes": [
             _route(route_id, report, roads)
-            for route_id, report, roads in zip("ABC", plan.routes, names)
+            for route_id, report, roads in zip(IDS, plan.routes, names)
         ],
         "thresholds": {
             "wind": wind_thresholds_for_load(request.load_lb),

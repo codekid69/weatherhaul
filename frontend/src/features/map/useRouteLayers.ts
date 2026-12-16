@@ -49,7 +49,7 @@ export function useRouteLayers(
   useEffect(() => {
     if (!map) return
     map.getSource<GeoJSONSource>(LINES)!.setData(lines(plan, selected?.id))
-    map.getSource<GeoJSONSource>(POINTS)!.setData(points(selected))
+    map.getSource<GeoJSONSource>(POINTS)!.setData(points(plan, selected?.id))
   }, [map, plan, selected])
 
   // Frame the trip once per plan, not when another route is selected.
@@ -160,8 +160,16 @@ function addLayers(map: MapLibre) {
     id: POINT_LAYER,
     type: 'circle',
     source: POINTS,
+    layout: { 'circle-sort-key': whenSelected(1, 0) },
     paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2.6, 7, 5.5, 10, 8],
+      'circle-radius': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        ...[4, whenSelected(2.6, 1.8)],
+        ...[7, whenSelected(5.5, 3.6)],
+        ...[10, whenSelected(8, 6)],
+      ] as unknown as ExpressionSpecification,
       'circle-color': riskColor,
       'circle-stroke-color': '#ffffff',
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 7, 2],
@@ -171,6 +179,8 @@ function addLayers(map: MapLibre) {
     id: 'checkpoint-eta',
     type: 'symbol',
     source: POINTS,
+    // Other routes keep their dots. Their times would crowd out the route being read.
+    filter: ['get', 'selected'],
     layout: {
       'text-field': ['get', 'label'],
       'text-font': ['Noto Sans Bold'],
@@ -206,20 +216,23 @@ const PRIORITY: Record<Level, number> = {
   low: 5,
 }
 
-function points(route: Route | undefined) {
+function points(plan: Plan | undefined, selectedId: string | undefined) {
   return {
     type: 'FeatureCollection' as const,
-    features: (route?.checkpoints ?? []).map((checkpoint, index) => ({
-      type: 'Feature' as const,
-      properties: {
-        route: route!.id,
-        index,
-        level: checkpoint.level,
-        priority: PRIORITY[checkpoint.level],
-        label: clock(checkpoint.eta, checkpoint.timezone),
-      },
-      geometry: { type: 'Point' as const, coordinates: checkpoint.position },
-    })),
+    features: (plan?.routes ?? []).flatMap((route) =>
+      route.checkpoints.map((checkpoint, index) => ({
+        type: 'Feature' as const,
+        properties: {
+          route: route.id,
+          index,
+          selected: route.id === selectedId,
+          level: checkpoint.level,
+          priority: PRIORITY[checkpoint.level],
+          label: clock(checkpoint.eta, checkpoint.timezone),
+        },
+        geometry: { type: 'Point' as const, coordinates: checkpoint.position },
+      })),
+    ),
   }
 }
 

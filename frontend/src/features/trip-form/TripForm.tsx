@@ -106,7 +106,8 @@ export function TripForm({ initial, fieldErrors = {}, busy, onSubmit, onCancel }
         <label htmlFor="departure">
           Departure{' '}
           <span className="muted">
-            in {origin ? `${origin.name} time` : 'your local time'}, {zoneName(zone)}
+            in {origin ? `${origin.name} time` : 'your local time'},{' '}
+            {zoneName(zone, departure ? new Date(departure) : openedAt)}
           </span>
         </label>
         <input

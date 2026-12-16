@@ -38,7 +38,7 @@ export function CheckpointTable({ route, focus, onFocus }: Props) {
           {route.checkpoints.map((checkpoint, i) => (
             <tr
               key={checkpoint.mile}
-              aria-selected={i === active}
+              aria-current={i === active || undefined}
               onClick={() => onFocus(i === active ? null : { routeId: route.id, checkpoint: i })}
             >
               <td>
@@ -68,7 +68,7 @@ export function CheckpointTable({ route, focus, onFocus }: Props) {
 }
 
 function Reading({ checkpoint: { weather, cause } }: { checkpoint: Checkpoint }) {
-  if (!weather) return <td colSpan={3}>No forecast this far ahead</td>
+  if (!weather) return <td colSpan={3}>No forecast for this place and time</td>
   return (
     <>
       <td data-cause={cause === 'wind' || undefined}>{weather.wind.toFixed(1)}</td>

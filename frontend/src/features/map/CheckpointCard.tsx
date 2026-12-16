@@ -22,7 +22,7 @@ export function CheckpointCard({ checkpoint, loadLb }: { checkpoint: Checkpoint;
           <dd data-cause={cause === 'snow' || undefined}>{formatReading('snow', weather)}</dd>
         </dl>
       ) : (
-        <p>The forecast does not reach this far ahead.</p>
+        <p>No forecast for this place and time.</p>
       )}
       {load_rule && <p className="muted">Raised one level for a {pounds(loadLb)} load.</p>}
     </div>

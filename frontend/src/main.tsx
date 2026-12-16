@@ -9,7 +9,9 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  defaultOptions: {
+    queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
+  },
 })
 
 createRoot(document.getElementById('root')!).render(

@@ -1,6 +1,6 @@
 import './timeline.css'
 
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 
 import type { Plan, Route } from '../../api/types'
 import { dayClock } from '../../lib/format'
@@ -91,7 +91,8 @@ export function Timeline({ plan, selected, playhead, onSelect }: Props) {
   )
 }
 
-function Lane({ route, departure }: { route: Route; departure: number }) {
+/** Memoised: a long trip has hundreds of stretches, and the playhead moves every frame. */
+const Lane = memo(function Lane({ route, departure }: { route: Route; departure: number }) {
   const at = (unix: number) => Math.min(100, ((unix - departure) / 3600 / Playhead.MAX) * 100)
   return route.checkpoints.map((checkpoint, i) => {
     const before = route.checkpoints[i - 1]?.eta ?? checkpoint.eta
@@ -109,13 +110,13 @@ function Lane({ route, departure }: { route: Route; departure: number }) {
       />
     )
   })
-}
+})
 
 function statusAt(route: Route, departure: number, hour: number) {
   if (hour === 0) return 'Departure'
   const hours = `${hour < 10 ? hour.toFixed(1) : Math.round(hour)} h after departure`
   const arrived = departure + hour * 3600 >= departure + route.seconds
-  return arrived ? `${hours}, truck has arrived` : hours
+  return arrived ? `${hours}, arrived` : hours
 }
 
 function usePlayback(playhead: Playhead) {

@@ -4,9 +4,30 @@ import { LEVEL_LABEL } from './risk'
 
 export const routeName = (route: Route) => route.roads.join(' and ') || `Route ${route.id}`
 
-/** One sentence on why the first route beat the second, in terms a driver would use. */
-export function explainChoice({ routes, decided_by }: Plan): string {
-  const [best, next] = routes
+/**
+ * Routes within 0.1 of average risk count as equally safe, so a faster route can beat one that is
+ * marginally calmer. Say so, rather than let the driver find it in the list.
+ */
+export function calmerAlternative({ routes }: Plan): string | null {
+  const [best, ...rest] = routes
+  const risk = (route: Route) => route.exposure.average ?? Infinity
+  const calmer = rest
+    .filter((route) => risk(route) < risk(best) - 0.005 && route.seconds > best.seconds)
+    .filter((route) =>
+      // An average can hide a short, dangerous stretch. That is not calmer.
+      WORRYING.every((level) => route.exposure.miles[level] <= best.exposure.miles[level]),
+    )
+    .sort((a, b) => risk(a) - risk(b))[0]
+  if (!calmer) return null
+  return `Route ${calmer.id} is slightly calmer but takes ${duration(calmer.seconds - best.seconds)} longer.`
+}
+
+const WORRYING: Level[] = ['no_travel', 'severe', 'high', 'no_data']
+
+/** One sentence on why the first route beat the fastest other one, as a driver would ask it. */
+export function explainChoice({ routes, compared_with, decided_by }: Plan): string {
+  const [best] = routes
+  const next = routes.find((route) => route.id === compared_with)
   if (!next) return 'This is the only sensible route between these places.'
   const other = `route ${next.id}`
 

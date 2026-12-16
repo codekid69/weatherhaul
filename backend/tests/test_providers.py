@@ -4,8 +4,8 @@ import pytest
 
 from planner.domain.risk import Weather
 from planner.domain.route import Route, Step
-from planner.errors import ProviderBusyError
-from planner.providers import weather
+from planner.errors import ProviderBusyError, ProviderError
+from planner.providers import http, routing, weather
 from planner.providers.routing import pick_distinct, road_numbers
 from planner.providers.weather import Forecast, LiveWeather, SimulatedStorm, cells_for, snap_to_cell
 from planner.providers.weather.forecast import HOUR
@@ -74,6 +74,15 @@ class TestLiveWeather:
         assert len(live.forecasts(self.cells, 0, HOUR)) == 3
         assert live.name == "b"
 
+    def test_falls_back_when_the_first_source_does_not_cover_the_trip(self):
+        outside = FakeSource("a")
+        outside.download = lambda cells, *_: (
+            [Forecast(0, *([None] * 49 for _ in "1234"))] * len(cells)
+        )
+        live = LiveWeather([outside, FakeSource("b")])
+        live.forecasts(self.cells, 0, HOUR)
+        assert live.name == "b"
+
     def test_raises_when_every_source_fails(self):
         with pytest.raises(ProviderBusyError):
             LiveWeather([FakeSource("a", fails=True)]).forecasts(self.cells, 0, HOUR)
@@ -129,3 +138,50 @@ def test_repeats_and_slow_routes_are_not_offered():
 
 def test_road_numbers_are_normalised():
     assert road_numbers(["I 80 West", "I 80", "US 30", "Main Street"]) == ("I-80", "US-30")
+
+
+def test_the_second_engine_takes_over_when_the_first_is_down(monkeypatch):
+    def down(*_, **__):
+        raise ProviderError("down")
+
+    routes = [line(0, 2), line(0.5, 2.5), line(1, 2.6)]
+    monkeypatch.setattr(routing.Valhalla, "routes", down)
+    monkeypatch.setattr(routing.Osrm, "routes", lambda *_, **__: routes)
+    options = routing.find_routes((0, 0), (0, 2), 20_000)
+    assert options.routes == routes
+    assert not options.truck_aware
+
+
+def test_detour_points_survive_a_failed_highway_lookup(monkeypatch):
+    def down(*_, **__):
+        raise ProviderError("down")
+
+    monkeypatch.setattr(routing, "request_json", down)
+    assert routing.snap_to_highways([(40, -100)]) == [(40, -100)]
+
+
+def test_a_failed_detour_keeps_the_routes_already_found(monkeypatch):
+    good = [line(0, 2), line(0.5, 2.5)]
+
+    def flaky(self, stops, alternatives=False):
+        if alternatives:
+            return good
+        raise ProviderBusyError("busy")
+
+    monkeypatch.setattr(routing.Valhalla, "routes", flaky)
+    monkeypatch.setattr(routing, "snap_to_highways", lambda points: points)
+    options = routing.find_routes((0, 0), (0, 2.1), 20_000)
+    assert options.routes == good
+    assert options.truck_aware
+
+
+def test_an_unreadable_answer_is_a_provider_failure(monkeypatch):
+    class Page:
+        status_code = 200
+
+        def json(self):
+            raise ValueError("not JSON")
+
+    monkeypatch.setattr(http, "request", lambda *_, **__: Page())
+    with pytest.raises(ProviderError):
+        http.request_json("weather", "GET", "https://example.com")

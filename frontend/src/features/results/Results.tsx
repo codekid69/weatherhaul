@@ -2,7 +2,6 @@ import './results.css'
 
 import type { Focus } from '../../App'
 import type { Plan, Route } from '../../api/types'
-import type { Playhead } from '../../lib/playhead'
 import { CheckpointTable } from './CheckpointTable'
 import { RouteCard } from './RouteCard'
 import { VerdictSign } from './VerdictSign'
@@ -11,24 +10,18 @@ interface Props {
   plan: Plan
   selected: Route
   focus: Focus | null
-  playhead: Playhead
+  takeFocus: boolean
   onSelect: (id: string) => void
   onFocus: (focus: Focus | null) => void
 }
 
-export function Results({ plan, selected, focus, playhead, onSelect, onFocus }: Props) {
+export function Results({ plan, selected, focus, takeFocus, onSelect, onFocus }: Props) {
   const { trip, routes } = plan
   const fastest = Math.min(...routes.map((route) => route.seconds))
 
-  function focusCheckpoint(next: Focus | null) {
-    onFocus(next)
-    // Show the weather at the moment the truck gets there.
-    if (next) playhead.set((selected.checkpoints[next.checkpoint].eta - trip.departure) / 3600)
-  }
-
   return (
     <>
-      <VerdictSign plan={plan} />
+      <VerdictSign plan={plan} takeFocus={takeFocus} />
       <ul className="routes" aria-label="Routes, best first">
         {routes.map((route, i) => (
           <RouteCard
@@ -52,14 +45,17 @@ export function Results({ plan, selected, focus, playhead, onSelect, onFocus }: 
           This trip uses general road routing. Check bridge heights and truck restrictions yourself.
         </p>
       )}
-      <CheckpointTable route={selected} focus={focus} onFocus={focusCheckpoint} />
+      <CheckpointTable route={selected} focus={focus} onFocus={onFocus} />
       <footer className="sources">
         <p>
-          {trip.simulated ? 'Weather is simulated.' : `Weather: ${trip.weather_source}.`} Wind in
-          mph, rain and snow in inches an hour. Times are driving time and do not include rest
-          breaks.
+          {trip.simulated ? 'Weather is simulated.' : `Weather: ${trip.weather_source}.`} Forecast
+          points are about {cellMiles(trip.forecast_cell_deg)} miles apart. Wind in mph, rain and
+          snow in inches an hour. Times are driving time and do not include rest breaks.
         </p>
       </footer>
     </>
   )
 }
+
+/** A forecast cell's height. Cells grow on long trips to stay within the free weather service. */
+const cellMiles = (degrees: number) => Math.round(degrees * 69)

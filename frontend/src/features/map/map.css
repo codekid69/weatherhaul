@@ -49,28 +49,39 @@
   display: flex;
 }
 
-.layer-tabs button {
+.layer-tabs label {
+  position: relative;
   flex: 1;
+  cursor: pointer;
+}
+
+.layer-tabs input {
+  position: absolute;
+  opacity: 0;
+}
+
+.layer-tabs span {
+  display: grid;
+  place-items: center;
   min-width: 56px;
   min-height: 40px;
   padding: 4px 10px 0;
-  border: 0;
   border-bottom: 3px solid var(--line);
-  background: none;
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
-.layer-tabs button:hover {
+.layer-tabs label:hover {
   background: var(--field);
 }
 
-.layer-tabs button[aria-checked='true'] {
+.layer-tabs input:checked + span {
   border-bottom-color: var(--interstate);
   color: var(--interstate);
 }
 
-.layer-tabs button:focus-visible {
+.layer-tabs input:focus-visible + span {
+  outline: 3px solid var(--interstate);
   outline-offset: -3px;
 }
 
@@ -200,7 +211,7 @@
     max-width: calc(100% - 60px);
   }
 
-  .layer-tabs button {
+  .layer-tabs span {
     min-width: 50px;
     min-height: 44px;
   }

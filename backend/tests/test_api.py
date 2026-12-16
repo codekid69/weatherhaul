@@ -43,8 +43,9 @@ def test_recommends_the_route_around_the_storm(query):
     body = get(query).json()
     assert len(body["routes"]) == 3
     assert body["routes"][0]["roads"] == ["I-90"]
-    assert body["decided_by"] == "high_miles"  # US-30 skirts the storm: High, not worse
-    through_storm = next(r for r in body["routes"] if r["roads"] == ["I-80"])
+    assert body["decided_by"] == "no_travel_miles"
+    through_storm = next(r for r in body["routes"] if r["id"] == body["compared_with"])
+    assert through_storm["roads"] == ["I-80"]
     assert through_storm["exposure"]["worst"] == "no_travel"
 
 

@@ -20,6 +20,10 @@ class Forecast:
     rain: list[float | None]
     snow: list[float | None]
 
+    @property
+    def is_empty(self) -> bool:
+        return all(value is None for value in self.wind)
+
     def at(self, moment: float) -> Weather | None:
         """Weather at a moment, or None when any part of it is outside the forecast."""
         position = (moment - self.start) / HOUR

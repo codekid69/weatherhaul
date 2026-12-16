@@ -1,4 +1,4 @@
-"""One shared HTTP client with a timeout, a single retry and readable failures."""
+"""One shared HTTP client with timeouts, one retry and readable failures."""
 
 import httpx
 
@@ -7,7 +7,7 @@ from ..errors import ProviderBusyError, ProviderError
 USER_AGENT = "Weatherhaul/1.0 (+https://github.com/codekid69/weatherhaul)"
 
 _client = httpx.Client(
-    timeout=httpx.Timeout(20, connect=5),
+    timeout=httpx.Timeout(15, connect=4),
     headers={"User-Agent": USER_AGENT},
     limits=httpx.Limits(max_connections=16),
     follow_redirects=True,
@@ -20,7 +20,8 @@ def request(service: str, method: str, url: str, *, accept: tuple[int, ...] = ()
         try:
             response = _client.request(method, url, **kwargs)
         except httpx.TransportError as error:
-            if attempt == 2:
+            # A server that is already slow will not be quicker the second time.
+            if attempt == 2 or isinstance(error, httpx.ReadTimeout):
                 raise ProviderError(f"The {service} service did not respond. Try again.") from error
             continue
         if response.status_code == 429:
@@ -37,4 +38,7 @@ def request(service: str, method: str, url: str, *, accept: tuple[int, ...] = ()
 def request_json(*args, **kwargs):
     """Return (status, body)."""
     response = request(*args, **kwargs)
-    return response.status_code, response.json()
+    try:
+        return response.status_code, response.json()
+    except ValueError as error:
+        raise ProviderError("An outside service sent an unreadable answer. Try again.") from error

@@ -22,6 +22,7 @@ export interface Focus {
 export function App() {
   const [trip, setTrip] = useState<Trip | null>(readTrip)
   const [editing, setEditing] = useState(!trip)
+  const [submitted, setSubmitted] = useState(false)
   const [selectedId, setSelectedId] = useState('A')
   const [focus, setFocus] = useState<Focus | null>(null)
   const [layer, setLayer] = useState<HeatmapLayer>('risk')
@@ -34,8 +35,8 @@ export function App() {
     staleTime: 10 * 60 * 1000,
     placeholderData: keepPreviousData,
   })
-  const failure = error instanceof ApiError ? error : error && new ApiError('Something went wrong.')
-  const plan = failure ? undefined : data
+  const plan = data
+  const failure = plan || !error ? null : toApiError(error)
   const selected = useMemo(
     () => plan?.routes.find((route) => route.id === selectedId) ?? plan?.routes[0],
     [plan, selectedId],
@@ -45,6 +46,7 @@ export function App() {
     setTrip(next)
     writeTrip(next)
     setEditing(false)
+    setSubmitted(true)
     setSelectedId('A')
     setFocus(null)
     playhead.set(0)
@@ -54,6 +56,15 @@ export function App() {
   function selectRoute(id: string) {
     setSelectedId(id)
     setFocus(null)
+  }
+
+  /** Open a checkpoint and move the weather to the moment the truck gets there. */
+  function focusCheckpoint(next: Focus | null) {
+    setFocus(next)
+    if (!next || !plan) return
+    setSelectedId(next.routeId)
+    const route = plan.routes.find(({ id }) => id === next.routeId)!
+    playhead.set((route.checkpoints[next.checkpoint].eta - plan.trip.departure) / 3600)
   }
 
   const showForm = editing || !trip || failure !== null
@@ -98,9 +109,9 @@ export function App() {
             plan={plan}
             selected={selected}
             focus={focus}
-            playhead={playhead}
+            takeFocus={submitted}
             onSelect={selectRoute}
-            onFocus={setFocus}
+            onFocus={focusCheckpoint}
           />
         )}
       </aside>
@@ -116,7 +127,7 @@ export function App() {
             dimmed={isFetching}
             onLayerChange={setLayer}
             onSelect={selectRoute}
-            onFocus={setFocus}
+            onFocus={focusCheckpoint}
           />
         </Suspense>
         {plan && selected && (
@@ -132,3 +143,6 @@ export function App() {
     </div>
   )
 }
+
+const toApiError = (error: Error) =>
+  error instanceof ApiError ? error : new ApiError('Something went wrong. Try again.')

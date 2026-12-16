@@ -13,7 +13,7 @@ from itertools import islice
 
 from ..domain.geo import Point, decode_polyline, distance_mi, doubles_back, resample, sideways_point
 from ..domain.route import Route, Step
-from ..errors import NoRouteError
+from ..errors import NoRouteError, ProviderError
 from .http import request_json
 
 VALHALLA_URL = "https://valhalla1.openstreetmap.de"
@@ -23,8 +23,8 @@ ROUTES_WANTED = 3
 MAX_SLOWDOWN = 1.4  # versus the fastest route
 MAX_OVERLAP = 0.85  # share of road two routes may have in common
 
-# Valhalla's public server refuses trips over 1,500 km (932 road miles).
-VALHALLA_MAX_STRAIGHT_MI = 780
+# Valhalla's public server refuses trips over 1,500 km, measured straight between stops.
+VALHALLA_MAX_STRAIGHT_MI = 930
 
 EMPTY_TRUCK_LB = 33_000  # typical tractor and dry van
 LB_PER_TONNE = 2204.62
@@ -63,8 +63,8 @@ def _find_routes(origin: Point, destination: Point, gross_tonnes: int) -> RouteO
         engine = Valhalla(gross_tonnes)
         try:
             return RouteOptions(_collect(engine, origin, destination), truck_aware=True)
-        except (_TooLong, NoRouteError):
-            pass  # over the length limit once it winds, or a truck ban blocks the only road
+        except (NoRouteError, ProviderError):
+            pass  # a truck ban blocks the only road, or the server is down
     return RouteOptions(_collect(Osrm(), origin, destination), truck_aware=False)
 
 
@@ -78,10 +78,25 @@ def _collect(engine, origin: Point, destination: Point) -> list[Route]:
         vias = iter(_useful_vias(origin, destination, chosen))
         with ThreadPoolExecutor(DETOURS_AT_ONCE) as pool:
             while len(chosen) < ROUTES_WANTED and (batch := list(islice(vias, DETOURS_AT_ONCE))):
-                for found in pool.map(lambda v: engine.routes([origin, v, destination]), batch):
+                for found in pool.map(lambda via: _detour(engine, origin, via, destination), batch):
                     candidates += found
                 chosen = pick_distinct(candidates)
     return sorted(chosen, key=lambda route: route.seconds)
+
+
+def _detour(engine, origin: Point, via: Point, destination: Point) -> list[Route]:
+    """A route through a point, or nothing: one failed detour must not lose the routes we have."""
+    try:
+        if distance_mi(origin, via) + distance_mi(via, destination) <= engine.max_straight_mi:
+            return engine.routes([origin, via, destination])
+        # Too long for one request, so drive it as two.
+        halves = engine.routes([origin, via])[:1] + engine.routes([via, destination])[:1]
+    except ProviderError:
+        return []
+    if len(halves) < 2:
+        return []
+    first, second = halves
+    return [Route(first.points + second.points, first.steps + second.steps)]
 
 
 def _useful_vias(origin: Point, destination: Point, routes: list[Route]) -> list[Point]:
@@ -118,43 +133,35 @@ def pick_distinct(candidates: list[Route]) -> list[Route]:
 def snap_to_highways(points: list[Point]) -> list[Point]:
     """Nearest trunk road or motorway to each point, so detours use roads a truck would take.
 
-    Points with no highway nearby are dropped.
+    Points with no highway nearby are dropped. If the lookup is down the points are used as they
+    are, and the engine snaps them to the nearest road of any kind.
     """
-    _, body = request_json(
-        "routing",
-        "POST",
-        f"{VALHALLA_URL}/locate",
-        accept=(400,),
-        json={
-            "costing": "truck",
-            "verbose": False,
-            "locations": [
-                {
-                    "lat": lat,
-                    "lon": lon,
-                    "search_cutoff": 80_000,
-                    "search_filter": {"min_road_class": "trunk", "exclude_ramp": True},
-                }
-                for lat, lon in points
-            ],
-        },
-    )
-    nearest = (
-        [place["edges"][0] for place in body if place.get("edges")]
-        if isinstance(body, list)
-        else []
-    )
+    locations = [
+        {
+            "lat": lat,
+            "lon": lon,
+            "search_cutoff": 80_000,
+            "search_filter": {"min_road_class": "trunk", "exclude_ramp": True},
+        }
+        for lat, lon in points
+    ]
+    try:
+        _, body = request_json(
+            "routing",
+            "POST",
+            f"{VALHALLA_URL}/locate",
+            json={"costing": "truck", "verbose": False, "locations": locations},
+        )
+    except ProviderError:
+        return points
+    nearest = [place["edges"][0] for place in body if place.get("edges")]
     return [(edge["correlated_lat"], edge["correlated_lon"]) for edge in nearest]
-
-
-class _TooLong(Exception):
-    pass
 
 
 class Valhalla:
     """Truck routing: respects weight, height and truck bans mapped in OpenStreetMap."""
 
-    TOO_LONG = 154
+    max_straight_mi = VALHALLA_MAX_STRAIGHT_MI
 
     def __init__(self, gross_tonnes: int):
         self.tonnes = gross_tonnes
@@ -178,9 +185,7 @@ class Valhalla:
             },
         )
         if status == 400:
-            if body.get("error_code") == self.TOO_LONG:
-                raise _TooLong
-            return []
+            return []  # no road a truck may use
         trips = [body["trip"], *(alternate["trip"] for alternate in body.get("alternates", []))]
         return [self._parse(trip) for trip in trips]
 
@@ -200,6 +205,7 @@ class Osrm:
     """Car routing with no length limit. Used only for trips Valhalla's server refuses."""
 
     METERS_PER_MILE = 1609.344
+    max_straight_mi = math.inf
 
     def routes(self, stops: list[Point], alternatives: bool = False) -> list[Route]:
         path = ";".join(f"{lon},{lat}" for lat, lon in stops)
