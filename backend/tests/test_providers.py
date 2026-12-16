@@ -1,0 +1,127 @@
+"""Provider parsing and fallbacks, with the network replaced."""
+
+import pytest
+
+from planner.domain.risk import Weather
+from planner.domain.route import Route, Step
+from planner.errors import ProviderBusyError
+from planner.providers import weather
+from planner.providers.routing import pick_distinct, road_numbers
+from planner.providers.weather import Forecast, LiveWeather, SimulatedStorm, cells_for, snap_to_cell
+from planner.providers.weather.forecast import HOUR
+from planner.providers.weather.nws import parse
+
+
+@pytest.fixture(autouse=True)
+def empty_cache():
+    weather._cache.clear()
+
+
+class TestForecast:
+    forecast = Forecast(0, wind=[10, 20, 30], gust=[20, 30, 40], rain=[0, 0.1, 0.6], snow=[0, 0, 0])
+
+    def test_wind_is_interpolated_and_rain_uses_the_hour_being_driven(self):
+        # 00:30 falls in the hour ending 01:00, so it takes that hour's rain total.
+        assert self.forecast.at(HOUR / 2) == Weather(15, 25, 0.1, 0)
+
+    def test_exact_hours_use_their_own_values(self):
+        assert self.forecast.at(2 * HOUR) == Weather(30, 40, 0.6, 0)
+
+    @pytest.mark.parametrize("moment", [-1, 2 * HOUR + 1])
+    def test_moments_outside_the_forecast_have_no_weather(self, moment):
+        assert self.forecast.at(moment) is None
+
+    def test_a_gap_in_the_data_is_not_calm_weather(self):
+        assert Forecast(0, [10], [20], [None], [0]).at(0) is None
+
+
+class FakeSource:
+    batch_size = 2
+
+    def __init__(self, name, fails=False):
+        self.name, self.fails, self.requested = name, fails, []
+
+    def download(self, cells, first, last):
+        if self.fails:
+            raise ProviderBusyError("busy")
+        self.requested += cells
+        hours = (last - first) // HOUR + 1
+        return [Forecast(first, *([float(lat)] * hours for _ in range(4))) for lat, _ in cells]
+
+
+class TestLiveWeather:
+    cells = [(1, 1), (2, 2), (3, 3), (1, 1)]
+
+    def test_each_cell_is_fetched_once_then_cached(self):
+        source = FakeSource("a")
+        first = LiveWeather([source]).forecasts(self.cells, 0, HOUR)
+        LiveWeather([source]).forecasts(self.cells, 0, HOUR)
+        assert source.requested == [(1, 1), (2, 2), (3, 3)]
+        assert first[(3, 3)].wind[0] == 3
+
+    def test_another_departure_on_the_same_day_reuses_the_forecast(self):
+        source = FakeSource("a")
+        LiveWeather([source]).forecasts([(1, 1)], 6 * HOUR, 9 * HOUR)
+        LiveWeather([source]).forecasts([(1, 1)], 8 * HOUR, 11 * HOUR)
+        assert source.requested == [(1, 1)]
+
+    def test_falls_back_when_the_first_source_is_busy(self):
+        live = LiveWeather([FakeSource("a", fails=True), FakeSource("b")])
+        assert len(live.forecasts(self.cells, 0, HOUR)) == 3
+        assert live.name == "b"
+
+    def test_raises_when_every_source_fails(self):
+        with pytest.raises(ProviderBusyError):
+            LiveWeather([FakeSource("a", fails=True)]).forecasts(self.cells, 0, HOUR)
+
+
+NWS_XML = """<dwml><data>
+  <time-layout><layout-key>hourly</layout-key>
+    <start-valid-time>1970-01-01T00:00:00+00:00</start-valid-time>
+    <start-valid-time>1970-01-01T01:00:00+00:00</start-valid-time>
+    <start-valid-time>1970-01-01T04:00:00+00:00</start-valid-time></time-layout>
+  <time-layout><layout-key>six</layout-key>
+    <start-valid-time>1970-01-01T00:00:00+00:00</start-valid-time>
+    <end-valid-time>1970-01-01T06:00:00+00:00</end-valid-time></time-layout>
+  <parameters applicable-location="point2">
+    <wind-speed type="sustained" time-layout="hourly"><value>10</value><value>20</value><value>30</value></wind-speed>
+    <wind-speed type="gust" time-layout="hourly"><value>20</value><value>30</value><value>40</value></wind-speed>
+    <precipitation type="liquid" time-layout="six"><value>1.20</value></precipitation>
+    <precipitation type="snow" time-layout="six"><value>6.0</value></precipitation>
+  </parameters></data></dwml>"""  # noqa: E501
+
+
+def test_weather_service_units_periods_and_melted_snow():
+    missing, forecast = parse(NWS_XML, 2, range(0, 5 * HOUR, HOUR))
+    assert missing.at(HOUR) is None  # point1 is absent, for example outside the US
+    assert forecast.wind == pytest.approx([11.5, 23.0, 23.0, 23.0, 34.5], abs=0.1)
+    assert forecast.snow[1:] == [1.0] * 4  # 6 inches over 6 hours
+    assert forecast.rain[1:] == pytest.approx([0.1] * 4)  # 0.2 liquid less 0.1 of melted snow
+
+
+def test_storm_is_strongest_at_its_centre_and_fades():
+    centre = (40.0, -100.0)
+    near, far = centre, (43.0, -100.0)
+    forecasts = SimulatedStorm(centre, peak=0).forecasts([near, far], 0, HOUR)
+    assert forecasts[near].wind[0] == pytest.approx(52)
+    assert forecasts[far].wind[0] < 12
+
+
+def test_cells_grow_only_when_over_budget():
+    points = [(40, -100 + i * 0.1) for i in range(50)]
+    assert cells_for(points, limit=100, sizes=(0.1, 0.5)) == 0.1
+    assert cells_for(points, limit=20, sizes=(0.1, 0.5)) == 0.5
+    assert snap_to_cell((40.07, -99.93), 0.1) == (40.1, -99.9)
+
+
+def line(lat, hours):
+    return Route([(lat, i / 50) for i in range(100)], [Step(138, hours * 3600)])
+
+
+def test_repeats_and_slow_routes_are_not_offered():
+    fast, repeat, other, slow = line(0, 2), line(0.005, 2.1), line(0.5, 2.5), line(1, 4)
+    assert pick_distinct([slow, other, repeat, fast]) == [fast, other]
+
+
+def test_road_numbers_are_normalised():
+    assert road_numbers(["I 80 West", "I 80", "US 30", "Main Street"]) == ("I-80", "US-30")

@@ -1,0 +1,21 @@
+[project]
+name = "weatherhaul-api"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["Django>=5.2,<5.3", "httpx>=0.28,<0.29", "tzfpy>=1.0,<2", "tzdata"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+src = ["backend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "C4"]
+ignore = ["B905", "C408"]
