@@ -6,6 +6,7 @@ import { ApiError, fetchPlan } from './api/client'
 import type { LngLat, Plan, Route, Trip } from './api/types'
 import { DriveHud } from './features/drive/DriveHud'
 import { Brand } from './Brand'
+import { MapBoundary } from './features/map/MapBoundary'
 import { Results } from './features/results/Results'
 import { Timeline } from './features/timeline/Timeline'
 import { TripForm } from './features/trip-form/TripForm'
@@ -203,7 +204,7 @@ export function App() {
   // A phone has no room for a map next to the form, so it waits for a trip. Its code is fetched
   // in the meantime, once the form has finished loading.
   useEffect(() => {
-    const timer = setTimeout(loadMap, 1500)
+    const timer = setTimeout(() => void loadMap().catch(() => {}), 1500)
     return () => clearTimeout(timer)
   }, [])
 
@@ -276,24 +277,26 @@ export function App() {
 
       {(!isPhone || trip) && (
         <main className="stage">
-          <Suspense fallback={<div className="map-loading" />}>
-            <TripMap
-              plan={plan}
-              selected={selected}
-              focus={focus}
-              layer={layer}
-              playhead={playhead}
-              dimmed={isFetching}
-              drive={drive}
-              following={following}
-              onLookAround={() => setFollowing(false)}
-              options={mapOptions}
-              changeOptions={changeMapOptions}
-              onLayerChange={setLayer}
-              onSelect={selectRoute}
-              onFocus={focusCheckpoint}
-            />
-          </Suspense>
+          <MapBoundary>
+            <Suspense fallback={<div className="map-loading" />}>
+              <TripMap
+                plan={plan}
+                selected={selected}
+                focus={focus}
+                layer={layer}
+                playhead={playhead}
+                dimmed={isFetching}
+                drive={drive}
+                following={following}
+                onLookAround={() => setFollowing(false)}
+                options={mapOptions}
+                changeOptions={changeMapOptions}
+                onLayerChange={setLayer}
+                onSelect={selectRoute}
+                onFocus={focusCheckpoint}
+              />
+            </Suspense>
+          </MapBoundary>
           {drive && plan && (
             <DriveHud
               key={drive.source}

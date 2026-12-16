@@ -5,7 +5,7 @@ import pytest
 from planner.domain.risk import Weather
 from planner.domain.route import Route, Step
 from planner.errors import ProviderBusyError, ProviderError
-from planner.providers import alerts, http, road_ahead, routing, weather
+from planner.providers import alerts, http, places, road_ahead, routing, weather
 from planner.providers.routing import pick_distinct, road_numbers
 from planner.providers.weather import Forecast, LiveWeather, SimulatedStorm, cells_for, snap_to_cell
 from planner.providers.weather.forecast import HOUR
@@ -271,3 +271,21 @@ def test_a_moving_truck_stays_on_its_own_road(monkeypatch):
     assert sent[0][0]["heading"] == 180
     assert "heading" not in sent[0][1]
     assert routing.Osrm(heading=180)._bearings(3) == {"bearings": "180,45;;"}
+
+
+def test_a_city_comes_before_places_named_after_it(monkeypatch):
+    def feature(name, kind):
+        info = {"name": name, "type": kind, "state": "Missouri", "countrycode": "US"}
+        return {"properties": info, "geometry": {"coordinates": [-90.2, 38.6]}}
+
+    asked = []
+
+    def answer(*_, params, **__):
+        asked.append(params["q"])
+        airport, city = feature("Saint Louis Airport", "house"), feature("Saint Louis", "city")
+        return 200, {"features": [airport, city]}
+
+    monkeypatch.setattr(places, "request_json", answer)
+    places.search.cache_clear()
+    assert [p["name"] for p in places.search("St. Louis")] == ["Saint Louis", "Saint Louis Airport"]
+    assert asked == ["saint louis"]

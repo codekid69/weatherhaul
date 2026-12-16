@@ -259,3 +259,10 @@ test('the results fit beside a scrollbar', async ({ page }) => {
   })
   expect(overflow).toBe(0)
 })
+
+test('results still work when the map cannot load', async ({ page }) => {
+  await page.route(/TripMap.*\.(js|tsx)/, (route) => route.abort())
+  await runStorm(page)
+  await expect(page.getByText('The map did not load.')).toBeVisible()
+  await expect(routes(page).getByRole('listitem')).toHaveCount(3)
+})

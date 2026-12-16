@@ -139,6 +139,17 @@ small {
   min-height: 0;
 }
 
+.map-failed {
+  display: grid;
+  flex: 1;
+  gap: 12px;
+  place-content: center;
+  justify-items: center;
+  padding: 24px;
+  background: #d3e4ee;
+  text-align: center;
+}
+
 .masthead {
   padding: 18px var(--gutter) 14px;
 }
